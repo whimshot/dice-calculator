@@ -1,6 +1,12 @@
-# Dice Roller
+# Simple Dice Roll Calculator
 
-A small, dependency-light parser and roller for standard RPG dice notation, written in C for the Raspberry Pi Pico SDK (RP2040 / RP2350).
+A small, dependency-light parser and roller for standard RPG dice notation,
+written in C for the [ClockworkPi](https://www.clockworkpi.com/)
+[PicoCalc](https://www.clockworkpi.com/picocalc) powered by a
+[Raspberry Pi](https://www.raspberrypi.com/)
+[Pico](https://www.raspberrypi.com/products/raspberry-pi-pico-2/).
+
+![Simple Dice Roll Calculator screen shot](images/screenshot.bmp)
 
 ```text
 4d6kh3+2   ->   D6[5,2,6,3]kh3 + 2 = 16
