@@ -149,6 +149,7 @@ int main()
             {
                 char *saved;
                 lcd_screenshot(PICO_PROGRAM_NAME, saved, sizeof(saved));
+                continue;
             }
 
             RollResult r;
