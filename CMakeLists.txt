@@ -38,10 +38,53 @@ pico_sdk_init()
 add_executable(dice-calculator
         dice-calculator.c 
         dice.c
+        read_line.c
+        drivers/audio.c
+        drivers/clib.c
+        drivers/diskio.c
+        drivers/display.c
+        drivers/filesystem.c
+        drivers/font-5x10.c
+        drivers/font-8x10.c
+        drivers/keyboard.c
+        drivers/lcd.c
+        drivers/onboard_led.c
+        drivers/onboard_led.h
+        drivers/picocalc.c
+        drivers/sdcard.c
+        drivers/southbridge.c
 )
 
-pico_set_program_name(dice-calculator "Dice Rolling Calculator")
-pico_set_program_version(dice-calculator "0.0.1")
+if(PICO_BOARD STREQUAL "pico2" OR PICO_BOARD STREQUAL "pimoroni_pico_plus2_rp2350")
+    list(APPEND SOURCES screenshot/lcdshot.c screenshot/lcdshot.h)
+endif()
+
+# ChaN's FatFs (http://elm-chan.org/fsw/ff/) for the SD card. The Pico SDK
+# carries a copy for TinyUSB. ff.h includes "ffconf.h" from its own
+# directory, so the sources are copied into the build tree beside our
+# drivers/fatfs/ffconf.h rather than compiled in place (which would find
+# TinyUSB's configuration).
+set(FATFS_SRC ${PICO_SDK_PATH}/lib/tinyusb/lib/fatfs/source)
+set(FATFS_DIR ${CMAKE_BINARY_DIR}/fatfs)
+foreach(f ff.c ff.h ffunicode.c diskio.h)
+    if (NOT EXISTS ${FATFS_SRC}/${f})
+        message(FATAL_ERROR "FatFs ${f} not found in ${FATFS_SRC}")
+    endif()
+    configure_file(${FATFS_SRC}/${f} ${FATFS_DIR}/${f} COPYONLY)
+endforeach()
+configure_file(drivers/fatfs/ffconf.h ${FATFS_DIR}/ffconf.h COPYONLY)
+
+add_library(fatfs STATIC
+        ${FATFS_DIR}/ff.c
+        ${FATFS_DIR}/ffunicode.c
+        )
+target_include_directories(fatfs PUBLIC ${FATFS_DIR})
+
+pico_set_program_name(dice-calculator "Simple Dice Roll Calculator")
+pico_set_program_version(dice-calculator "1.0.0")
+
+# Generate PIO header
+pico_generate_pio_header(${PROJECT_NAME} ${CMAKE_CURRENT_LIST_DIR}/drivers/audio.pio)
 
 # Modify the below lines to enable/disable output over UART/USB
 pico_enable_stdio_uart(dice-calculator 0)
@@ -55,13 +98,25 @@ target_link_libraries(dice-calculator
 # Add the standard include files to the build
 target_include_directories(dice-calculator PRIVATE
         ${CMAKE_CURRENT_LIST_DIR}
+        ${CMAKE_CURRENT_LIST_DIR}/drivers
+        ${CMAKE_CURRENT_LIST_DIR}/third_party/picocalc-shell
 )
 
 # Add any user requested libraries
 target_link_libraries(dice-calculator 
         pico_stdlib
         pico_rand
-        )
+        fatfs
+        pico_printf
+        pico_float
+        pico_status_led
+        pico_rand
+        hardware_gpio
+        hardware_i2c
+        hardware_spi
+        hardware_pio
+        hardware_clocks        
+)
 
 pico_add_extra_outputs(dice-calculator)
 
