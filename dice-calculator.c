@@ -13,6 +13,7 @@
 #include "drivers/southbridge.h"
 
 #include "third_party/picocalc-shell/picocalc_shell.h"
+#include "screenshot/lcdshot.h"
 
 #include "dice.h" // DieType, RollResult, MAX_DICE, DETAIL_LEN, roll()
 #include "read_line.h"
@@ -23,13 +24,74 @@ volatile bool user_interrupt = false;
  * Demo
  * ------------------------------------------------------------------------ */
 
-#include "pico/stdlib.h"
-#include "lcd.h"
-#include "font.h"
-
 uint16_t white = RGB(255, 255, 255);
 uint16_t mustard = RGB(225, 173, 1);
 uint16_t spring_bouquet = RGB(109, 206, 135);
+uint16_t dusty_red = RGB(238, 75, 43);
+
+const char *responses[] = {
+    "Say What!?!",
+    "NOPE!",
+    "Are you kidding?!",
+    "Touch Grass!",
+    "Um, No?"};
+
+// Structure to hold each parsed token
+typedef struct
+{
+    char value[32];
+    int is_operator; // 1 for '+' or '-', 0 for dice/numbers
+} Token;
+
+int parse_dice_expression(const char *expr, Token *tokens, int max_tokens)
+{
+    int count = 0;
+    const char *p = expr;
+
+    while (*p != '\0' && count < max_tokens)
+    {
+        // 1. Skip any whitespace
+        if (isspace((unsigned char)*p))
+        {
+            p++;
+            continue;
+        }
+
+        // 2. Check for operators (+ or -)
+        if (*p == '+' || *p == '-')
+        {
+            tokens[count].value[0] = *p;
+            tokens[count].value[1] = '\0';
+            tokens[count].is_operator = 1;
+            count++;
+            p++;
+        }
+        // 3. Otherwise, read a dice specification (e.g., "4d3") or flat modifier (e.g., "5")
+        else if (isalnum((unsigned char)*p))
+        {
+            int len = 0;
+            // Read until we hit whitespace, an operator, or the end of the string
+            while (*p != '\0' && !isspace((unsigned char)*p) && *p != '+' && *p != '-')
+            {
+                if (len < 31)
+                {
+                    tokens[count].value[len++] = *p;
+                }
+                p++;
+            }
+            tokens[count].value[len] = '\0';
+            tokens[count].is_operator = 0;
+            count++;
+        }
+        // 4. Skip unexpected characters
+        else
+        {
+            p++;
+        }
+    }
+
+    return count;
+}
 
 void setup_split_screen(void)
 {
@@ -49,7 +111,7 @@ void setup_split_screen(void)
     lcd_putstr(0, 0, topbar);
     lcd_set_underscore(false);
     char bottombar[40];
-    snprintf(bottombar, sizeof(bottombar), "%-39s", ">");
+    snprintf(bottombar, sizeof(bottombar), "%-39s", "> ");
     lcd_putstr(0, 31, bottombar);
     lcd_set_bold(false);
 }
@@ -57,10 +119,8 @@ void setup_split_screen(void)
 int main()
 {
     picocalc_init();
-    stdio_init_all(); // bring up USB/UART serial so printf works
 
     lcd_enable_cursor(false);
-    // lcd_move_cursor(1, MAX_ROW);
     sb_write_keyboard_backlight(255);
     sb_write_lcd_backlight(255);
     setup_split_screen();
@@ -85,30 +145,22 @@ int main()
                 // leave your loop / quit
                 picocalc_shell_exit();
             }
+            else if (strcmp(rollstring, "screenshot") == 0 || strcmp(rollstring, "scr") == 0)
+            {
+                char *saved;
+                lcd_screenshot(PICO_PROGRAM_NAME, saved, sizeof(saved));
+            }
 
             RollResult r;
-            int die_index = get_rand_32() % DIE_COUNT;
-            int sides = die_sides[die_index];
-            int rolls = get_rand_32() % (DIE_COUNT / 2);
 
-            rolls = (rolls < 1) ? 1 : rolls;
-
-            char random_roll[64];
-            snprintf(random_roll, sizeof(random_roll), "%dd%d", rolls, sides);
-            // lcd_scroll_up();
-            // if (strcmp(rollstring, "bootsel"))
-            // {
-            //     reset_usb_boot(0, 0);
-            // }
             if (roll(rollstring, &r))
             {
-                char detail_formatted[40];
                 char total[40];
                 char total_formatted[40];
                 char roll_formatted[40];
+                Token tokens[20];
 
                 snprintf(roll_formatted, sizeof(roll_formatted), "%-39s", r.rollstring);
-                snprintf(detail_formatted, sizeof(detail_formatted), "%39s", r.detail);
                 snprintf(total, sizeof(total), "= %d", r.total);
                 snprintf(total_formatted, sizeof(total_formatted), "%39s", total);
 
@@ -116,8 +168,17 @@ int main()
                 lcd_putstr(1, bottom_scroll_row, roll_formatted);
                 lcd_scroll_up();
                 lcd_set_foreground(mustard);
-                lcd_putstr(0, bottom_scroll_row, detail_formatted);
-                lcd_scroll_up();
+                int num_tokens = parse_dice_expression(r.detail, tokens, 20);
+                for (int i = 0; i < num_tokens; i++)
+                {
+                    char token_string[40];
+                    snprintf(token_string, sizeof(token_string), "%39s", tokens[i].value);
+                    lcd_set_foreground(mustard);
+                    lcd_putstr(0, bottom_scroll_row, token_string);
+                    lcd_scroll_up();
+                    memset(token_string, 0, sizeof(token_string));
+                }
+                lcd_set_foreground(dusty_red);
                 lcd_putstr(0, bottom_scroll_row, total_formatted);
                 lcd_scroll_up();
                 lcd_set_foreground(white);
@@ -128,6 +189,12 @@ int main()
             {
                 lcd_set_foreground(spring_bouquet);
                 lcd_putstr(1, bottom_scroll_row, rollstring);
+                lcd_scroll_up();
+                char response[40];
+                int selection = get_rand_32() % (sizeof(responses) / sizeof(responses[0]));
+                snprintf(response, sizeof(response), "%39s", responses[selection]);
+                lcd_set_foreground(mustard);
+                lcd_putstr(0, bottom_scroll_row, response);
                 lcd_scroll_up();
             }
             lcd_erase_line(MAX_ROW, 1, 39);

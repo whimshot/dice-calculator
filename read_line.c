@@ -28,6 +28,7 @@
  */
 char *read_line(char *buf, size_t size)
 {
+    const int start_column = 1;
     // A zero-sized buffer has no room even for the terminator. This check
     // also protects the "size - 1" below, which would wrap around to a huge
     // number for an unsigned size_t of 0.
@@ -65,7 +66,7 @@ char *read_line(char *buf, size_t size)
             buf[i] = '\0'; // terminate before drawing, lcd_putstr needs a string
             // putchar('\n');
             // Final redraw so the finished line is left on screen.
-            lcd_erase_line(MAX_ROW, 1, 38);
+            lcd_erase_line(MAX_ROW, start_column, 38);
             lcd_putstr(1, MAX_ROW, buf);
             // buf[i++] = '\n';
             break;
@@ -82,7 +83,7 @@ char *read_line(char *buf, size_t size)
             {
                 i--;
                 buf[i] = '\0'; // drop the last character
-                lcd_erase_line(MAX_ROW, 1, 38);
+                lcd_erase_line(MAX_ROW, start_column, 38);
                 lcd_putstr(1, MAX_ROW, buf); // redraw what's left
             }
             // Never store the backspace itself; go read the next key.
@@ -105,7 +106,7 @@ char *read_line(char *buf, size_t size)
         // Erase the whole input area, then draw the buffer from the left
         // edge. Redrawing everything each time is simple and also handles
         // the line shrinking after a backspace.
-        lcd_erase_line(MAX_ROW, 1, 38);
+        lcd_erase_line(MAX_ROW, start_column, 38);
         lcd_putstr(1, MAX_ROW, buf);
     }
 

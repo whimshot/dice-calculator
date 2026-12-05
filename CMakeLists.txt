@@ -40,19 +40,30 @@ add_executable(dice-calculator
         dice.c
         read_line.c
         drivers/audio.c
+        drivers/audio.h
         drivers/clib.c
         drivers/diskio.c
         drivers/display.c
+        drivers/display.h
         drivers/filesystem.c
+        drivers/filesystem.h
         drivers/font-5x10.c
         drivers/font-8x10.c
+        drivers/font.h
         drivers/keyboard.c
+        drivers/keyboard.h
         drivers/lcd.c
+        drivers/lcd.h
         drivers/onboard_led.c
         drivers/onboard_led.h
         drivers/picocalc.c
+        drivers/picocalc.h
         drivers/sdcard.c
+        drivers/sdcard.h
         drivers/southbridge.c
+        drivers/southbridge.h
+        screenshot/lcdshot.c
+        screenshot/lcdshot.h
 )
 
 if(PICO_BOARD STREQUAL "pico2" OR PICO_BOARD STREQUAL "pimoroni_pico_plus2_rp2350")
@@ -98,24 +109,25 @@ target_link_libraries(dice-calculator
 # Add the standard include files to the build
 target_include_directories(dice-calculator PRIVATE
         ${CMAKE_CURRENT_LIST_DIR}
+        ${CMAKE_CURRENT_LIST_DIR}/screenshot
         ${CMAKE_CURRENT_LIST_DIR}/drivers
         ${CMAKE_CURRENT_LIST_DIR}/third_party/picocalc-shell
 )
 
 # Add any user requested libraries
 target_link_libraries(dice-calculator 
-        pico_stdlib
-        pico_rand
         fatfs
-        pico_printf
-        pico_float
-        pico_status_led
-        pico_rand
+        hardware_clocks        
         hardware_gpio
         hardware_i2c
-        hardware_spi
         hardware_pio
-        hardware_clocks        
+        hardware_powman
+        hardware_spi
+        pico_float
+        pico_printf
+        pico_rand
+        pico_status_led
+        pico_stdlib
 )
 
 pico_add_extra_outputs(dice-calculator)
