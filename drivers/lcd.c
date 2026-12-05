@@ -46,12 +46,12 @@ static repeating_timer_t cursor_timer;
 static void lcd_disable_interrupts()
 {
     irq_state = save_and_disable_interrupts();
-    //gpio_put(3, true);
+    // gpio_put(3, true);
 }
 
 static void lcd_enable_interrupts()
 {
-    //gpio_put(3, false);
+    // gpio_put(3, false);
     restore_interrupts(irq_state);
 }
 
@@ -236,7 +236,7 @@ void lcd_blit(const uint16_t *pixels, uint16_t x, uint16_t y, uint16_t width, ui
     if (y >= lcd_scroll_top && y < HEIGHT - lcd_scroll_bottom)
     {
         // Adjust y for vertical scroll offset and wrap within memory height
-        uint16_t y_virtual = (lcd_y_offset + y) % lcd_memory_scroll_height;
+        uint16_t y_virtual = (lcd_y_offset + (y - lcd_scroll_top)) % lcd_memory_scroll_height;
         uint16_t y_end = lcd_scroll_top + y_virtual + height - 1;
         if (y_end >= lcd_scroll_top + lcd_memory_scroll_height)
         {
@@ -366,9 +366,23 @@ void lcd_define_scrolling(uint16_t top_fixed_area, uint16_t bottom_fixed_area)
         bottom_fixed_area = 0;
         scroll_area = FRAME_HEIGHT;
     }
-    
+
     lcd_scroll_top = top_fixed_area;
-    lcd_memory_scroll_height = FRAME_HEIGHT - (top_fixed_area + bottom_fixed_area);
+    // The ST7365P's frame memory is 480 lines but the panel shows 320. Its
+    // bottom fixed area is the bottom of that memory, not of the screen, so a
+    // footer at the foot of the screen needs a fixed area that reaches up from
+    // line 479 to it. With no footer, the scroll area can use all the memory
+    // below the header, as before.
+    uint16_t memory_bottom = bottom_fixed_area;
+    if (bottom_fixed_area > 0)
+    {
+        lcd_memory_scroll_height = scroll_area;
+        memory_bottom = FRAME_HEIGHT - top_fixed_area - scroll_area;
+    }
+    else
+    {
+        lcd_memory_scroll_height = FRAME_HEIGHT - top_fixed_area;
+    }
     lcd_scroll_bottom = bottom_fixed_area;
 
     lcd_disable_interrupts();
@@ -378,8 +392,8 @@ void lcd_define_scrolling(uint16_t top_fixed_area, uint16_t bottom_fixed_area)
                    LOWER8(lcd_scroll_top),
                    UPPER8(scroll_area),
                    LOWER8(scroll_area),
-                   UPPER8(lcd_scroll_bottom),
-                   LOWER8(lcd_scroll_bottom));
+                   UPPER8(memory_bottom),
+                   LOWER8(memory_bottom));
     lcd_enable_interrupts();
 
     lcd_scroll_reset(); // Reset the scroll area to the top
@@ -409,7 +423,8 @@ void lcd_scroll_clear()
 void lcd_scroll_up()
 {
     // Ensure the scroll height is non-zero to avoid division by zero
-    if (lcd_memory_scroll_height == 0) {
+    if (lcd_memory_scroll_height == 0)
+    {
         return; // Exit early if the scroll height is invalid
     }
     // This will rotate the content in the scroll area up by one line
@@ -421,15 +436,16 @@ void lcd_scroll_up()
     lcd_write_data(2, UPPER8(scroll_area_start), LOWER8(scroll_area_start));
     lcd_enable_interrupts();
 
-    // Clear the new line at the bottom
-    lcd_solid_rectangle(background, 0, HEIGHT - GLYPH_HEIGHT, WIDTH, GLYPH_HEIGHT);
+    // Clear the new line at the bottom of the scroll area (above any footer)
+    lcd_solid_rectangle(background, 0, HEIGHT - lcd_scroll_bottom - GLYPH_HEIGHT, WIDTH, GLYPH_HEIGHT);
 }
 
 // Scroll the screen down one line (making space at the top)
 void lcd_scroll_down()
 {
     // Ensure lcd_memory_scroll_height is non-zero to avoid division by zero
-    if (lcd_memory_scroll_height == 0) {
+    if (lcd_memory_scroll_height == 0)
+    {
         return; // Safely exit if the scroll height is zero
     }
     // This will rotate the content in the scroll area down by one line
@@ -610,7 +626,6 @@ void lcd_putstr(uint8_t column, uint8_t row, const char *str)
     }
 }
 
-
 //
 // The cursor
 //
@@ -771,7 +786,7 @@ void lcd_init()
     lcd_reset(); // reset the LCD controller
 
     lcd_write_cmd(LCD_CMD_SWRESET); // reset the commands and parameters to their S/W Reset default values
-    busy_wait_us(10000);                   // required to wait at least 5ms
+    busy_wait_us(10000);            // required to wait at least 5ms
 
     lcd_write_cmd(LCD_CMD_COLMOD); // pixel format set
     lcd_write_data(1, 0x55);       // 16 bit/pixel (RGB565)
@@ -795,7 +810,7 @@ void lcd_init()
     lcd_write_cmd(LCD_CMD_SLPOUT); // sleep out
     lcd_enable_interrupts();
 
-    busy_wait_us(10000);                  // required to wait at least 5ms
+    busy_wait_us(10000); // required to wait at least 5ms
 
     // Clear the screen
     lcd_clear_screen();
