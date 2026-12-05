@@ -62,6 +62,7 @@
 #include <stdint.h>  // uint32_t, UINT32_MAX
 #include <stdio.h>   // printf(), vsnprintf()
 #include <stdlib.h>  // qsort()
+#include <string.h>  // strcpy()
 
 #include "pico/rand.h"    // get_rand_32(): hardware-seeded random numbers
 #include "pico/stdlib.h"  // stdio_init_all(), sleep_ms()
@@ -84,7 +85,7 @@
  * Designated initializers ([COIN] = 2) mean the order here doesn't matter
  * and a missing entry would be zero (which would break roll_die). 
  */
-static const int die_sides[DIE_COUNT] = {
+const int die_sides[DIE_COUNT] = {
     [COIN] = 2, [D4] = 4, [D6] = 6, [D8] = 8, [D10] = 10, [D12] = 12, [D20] = 20, [D100] = 100};
 
 /*
@@ -92,12 +93,13 @@ static const int die_sides[DIE_COUNT] = {
  * "const char *const" means neither the strings nor the pointers can change,
  * so the whole table can live in flash instead of using precious RAM. 
  */
-static const char *const die_names[DIE_COUNT] = {
+const char *const die_names[DIE_COUNT] = {
     [COIN] = "COIN", [D4] = "D4", [D6] = "D6", [D8] = "D8", [D10] = "D10", [D12] = "D12", [D20] = "D20", [D100] = "D100"};
 
 /* ------------------------------------------------------------------------
  * Parser state
- * ------------------------------------------------------------------------ */
+ * ------------------------------------------------------------------------
+ */
 
 /* MAX_DICE, DETAIL_LEN and RollResult are defined in dice.h.
  * Note MAX_DICE sizes two int arrays that live on the stack in term(). */
@@ -111,6 +113,19 @@ static const char *p; // parse cursor: points at the next unread character
 static int ok;        // starts at 1; any function sets it to 0 on a parse error
 static char *out;     // write cursor into the detail buffer
 static size_t out_left; // bytes still free in the detail buffer
+
+/*
+    ------------------------------------------------------------------------
+    String helper
+    ------------------------------------------------------------------------
+*/
+
+void to_uppercase(char *str) {
+    for (int i = 0; str[i] != '\0'; i++) {
+        // Cast to unsigned char to avoid undefined behavior with negative char values
+        str[i] = toupper((unsigned char)str[i]);
+    }
+}
 
 /* ------------------------------------------------------------------------
  * Output helper
@@ -341,6 +356,8 @@ int roll(const char *expr, RollResult *res)
     out = res->detail;
     out_left = DETAIL_LEN;
     res->detail[0] = '\0';
+    strcpy(res->rollstring, expr);
+    // to_uppercase(res->rollstring);
 
     // The first term, then any number of "+ term" / "- term" after it.
     // Evaluation is strictly left to right, which is all + and - need.

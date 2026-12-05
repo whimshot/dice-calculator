@@ -34,6 +34,9 @@ typedef enum
     DIE_COUNT
 } DieType;
 
+extern const int die_sides[DIE_COUNT];
+extern const char *const die_names[DIE_COUNT];
+
 #define MAX_DICE 100   /* most dice allowed in one term */
 #define DETAIL_LEN 128 /* size of the breakdown buffer, including the '\0' */
 
@@ -42,6 +45,7 @@ typedef struct
 {
     int total;               /* final numeric result */
     char detail[DETAIL_LEN]; /* breakdown text, e.g. "D6[4,2] + 3" */
+    char rollstring[DETAIL_LEN]; // Original string passed to roll()
 } RollResult;
 
 /*
