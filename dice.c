@@ -58,16 +58,16 @@
  *   - No characters may remain after the expression.
  */
 
-#include <ctype.h>   // isspace(), isdigit()
-#include <stdint.h>  // uint32_t, UINT32_MAX
-#include <stdio.h>   // printf(), vsnprintf()
-#include <stdlib.h>  // qsort()
-#include <string.h>  // strcpy()
+#include <ctype.h>  // isspace(), isdigit()
+#include <stdint.h> // uint32_t, UINT32_MAX
+#include <stdio.h>  // printf(), vsnprintf()
+#include <stdlib.h> // qsort()
+#include <string.h> // strcpy()
 
-#include "pico/rand.h"    // get_rand_32(): hardware-seeded random numbers
-#include "pico/stdlib.h"  // stdio_init_all(), sleep_ms()
+#include "pico/rand.h"   // get_rand_32(): hardware-seeded random numbers
+#include "pico/stdlib.h" // stdio_init_all(), sleep_ms()
 
-#include "dice.h"         // DieType, RollResult, MAX_DICE, DETAIL_LEN, roll()
+#include "dice.h" // DieType, RollResult, MAX_DICE, DETAIL_LEN, roll()
 
 /* ------------------------------------------------------------------------
  * Die definitions
@@ -83,18 +83,20 @@
 /*
  * Number of faces for each die, indexed by DieType.
  * Designated initializers ([COIN] = 2) mean the order here doesn't matter
- * and a missing entry would be zero (which would break roll_die). 
+ * and a missing entry would be zero (which would break roll_die).
  */
-const int die_sides[DIE_COUNT] = {
-    [COIN] = 2, [D4] = 4, [D6] = 6, [D8] = 8, [D10] = 10, [D12] = 12, [D20] = 20, [D100] = 100};
+const int die_sides[DIE_COUNT] = {[COIN] = 2, [D4] = 4,    [D6] = 6,
+                                  [D8] = 8,   [D10] = 10,  [D12] = 12,
+                                  [D20] = 20, [D100] = 100};
 
 /*
  * Display name for each die, used in the roll breakdown, e.g. "D6[4,2]".
  * "const char *const" means neither the strings nor the pointers can change,
- * so the whole table can live in flash instead of using precious RAM. 
+ * so the whole table can live in flash instead of using precious RAM.
  */
 const char *const die_names[DIE_COUNT] = {
-    [COIN] = "COIN", [D4] = "D4", [D6] = "D6", [D8] = "D8", [D10] = "D10", [D12] = "D12", [D20] = "D20", [D100] = "D100"};
+    [COIN] = "COIN", [D4] = "D4",   [D6] = "D6",   [D8] = "D8",
+    [D10] = "D10",   [D12] = "D12", [D20] = "D20", [D100] = "D100"};
 
 /* ------------------------------------------------------------------------
  * Parser state
@@ -120,9 +122,12 @@ static size_t out_left; // bytes still free in the detail buffer
     ------------------------------------------------------------------------
 */
 
-void to_uppercase(char *str) {
-    for (int i = 0; str[i] != '\0'; i++) {
-        // Cast to unsigned char to avoid undefined behavior with negative char values
+void to_uppercase(char *str)
+{
+    for (int i = 0; str[i] != '\0'; i++)
+    {
+        // Cast to unsigned char to avoid undefined behavior with negative char
+        // values
         str[i] = toupper((unsigned char)str[i]);
     }
 }
@@ -169,7 +174,8 @@ static void emit(const char *fmt, ...)
 /* Advance the cursor past any whitespace. */
 static void skip(void)
 {
-    while (isspace((unsigned char)*p)) // cast avoids undefined behaviour for chars > 127
+    while (isspace(
+        (unsigned char)*p)) // cast avoids undefined behaviour for chars > 127
         p++;
 }
 
@@ -236,8 +242,11 @@ static int roll_die(DieType t)
     do
     {
         r = get_rand_32(); // 32 random bits from the hardware
-    } while (r >= limit);  // reject values in the biased tail and try again
-    return (int)(r % sides) + 1; // 0..sides-1  ->  1..sides
+    } while (r >= limit); // reject values in the biased tail and try again
+    // 0..sides-1 is the raw face. Normal dice shift it to 1..sides; a coin
+    // keeps 0..1 where 0 is tails and 1 is heads.
+    int face = (int)(r % sides);
+    return (t == COIN) ? face : face + 1;
 }
 
 /* qsort comparator: ascending order for ints. */
@@ -307,7 +316,12 @@ static int term(void)
     for (int i = 0; i < count; i++)
     {
         rolls[i] = sorted[i] = roll_die((DieType)type);
-        emit(i ? ",%d" : "%d", rolls[i]); // comma-separate all but the first
+        if (i)
+            emit(",");
+        if (type == COIN)
+            emit("%c", rolls[i] ? 'H' : 'T'); // 1 = heads, 0 = tails
+        else
+            emit("%d", rolls[i]);
     }
     emit("]");
 
