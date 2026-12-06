@@ -39,29 +39,29 @@ add_executable(dice-calculator
         picocalc_ui.c 
         dice.c
         read_line.c
-        drivers/audio.c
-        drivers/audio.h
-        drivers/clib.c
-        drivers/diskio.c
-        drivers/display.c
-        drivers/display.h
-        drivers/filesystem.c
-        drivers/filesystem.h
-        drivers/font-5x10.c
-        drivers/font-8x10.c
-        drivers/font.h
-        drivers/keyboard.c
-        drivers/keyboard.h
-        drivers/lcd.c
-        drivers/lcd.h
-        drivers/onboard_led.c
-        drivers/onboard_led.h
-        drivers/picocalc.c
-        drivers/picocalc.h
-        drivers/sdcard.c
-        drivers/sdcard.h
-        drivers/southbridge.c
-        drivers/southbridge.h
+        third_party/picocalc-text-starter/drivers/audio.c
+        third_party/picocalc-text-starter/drivers/audio.h
+        third_party/picocalc-text-starter/drivers/clib.c
+        third_party/picocalc-text-starter/drivers/diskio.c
+        third_party/picocalc-text-starter/drivers/display.c
+        third_party/picocalc-text-starter/drivers/display.h
+        third_party/picocalc-text-starter/drivers/filesystem.c
+        third_party/picocalc-text-starter/drivers/filesystem.h
+        third_party/picocalc-text-starter/drivers/font-5x10.c
+        third_party/picocalc-text-starter/drivers/font-8x10.c
+        third_party/picocalc-text-starter/drivers/font.h
+        third_party/picocalc-text-starter/drivers/keyboard.c
+        third_party/picocalc-text-starter/drivers/keyboard.h
+        third_party/picocalc-text-starter/drivers/lcd.c
+        third_party/picocalc-text-starter/drivers/lcd.h
+        third_party/picocalc-text-starter/drivers/onboard_led.c
+        third_party/picocalc-text-starter/drivers/onboard_led.h
+        third_party/picocalc-text-starter/drivers/picocalc.c
+        third_party/picocalc-text-starter/drivers/picocalc.h
+        third_party/picocalc-text-starter/drivers/sdcard.c
+        third_party/picocalc-text-starter/drivers/sdcard.h
+        third_party/picocalc-text-starter/drivers/southbridge.c
+        third_party/picocalc-text-starter/drivers/southbridge.h
         third_party/picocalc-extras/screenshot/lcdshot.c
         third_party/picocalc-extras/screenshot/lcdshot.h
 )
@@ -109,10 +109,10 @@ target_link_libraries(dice-calculator
 # Add the standard include files to the build
 target_include_directories(dice-calculator PRIVATE
         ${CMAKE_CURRENT_LIST_DIR}
-        # ${CMAKE_CURRENT_LIST_DIR}/screenshot
         ${CMAKE_CURRENT_LIST_DIR}/drivers
         ${CMAKE_CURRENT_LIST_DIR}/third_party/picocalc-shell
         ${CMAKE_CURRENT_LIST_DIR}/third_party/picocalc-extras/
+        ${CMAKE_CURRENT_LIST_DIR}/third_party/picocalc-text-starter/
 )
 
 # Add any user requested libraries
