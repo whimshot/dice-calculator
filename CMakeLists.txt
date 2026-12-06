@@ -36,7 +36,7 @@ pico_sdk_init()
 # Add executable. Default name is the project name, version 0.1
 
 add_executable(dice-calculator
-        dice-calculator.c 
+        picocalc_ui.c 
         dice.c
         read_line.c
         drivers/audio.c
