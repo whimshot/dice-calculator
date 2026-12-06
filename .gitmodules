@@ -1,3 +1,6 @@
 [submodule "third_party/picocalc-text-starter"]
 	path = third_party/picocalc-text-starter
 	url = git@github.com:whimshot/picocalc-text-starter.git
+[submodule "third_party/picocalc-extras"]
+	path = third_party/picocalc-extras
+	url = git@github.com:whimshot/picocalc-extras.git
