@@ -1,19 +1,19 @@
+#include <ctype.h>  // isalnum()
 #include <stdio.h>  // printf(), vsnprintf()
 #include <string.h> // fgets
-#include <ctype.h>  // isalnum()
 
+#include "pico/bootrom.h"
 #include "pico/rand.h"   // get_rand_32(): hardware-seeded random numbers
 #include "pico/stdlib.h" // stdio_init_all(), sleep_ms()
-#include "pico/bootrom.h"
 
-#include "drivers/picocalc.h"
-#include "drivers/lcd.h"
 #include "drivers/font.h"
 #include "drivers/keyboard.h"
+#include "drivers/lcd.h"
+#include "drivers/picocalc.h"
 #include "drivers/southbridge.h"
 
-#include "third_party/picocalc-shell/picocalc_shell.h"
 #include "screenshot/lcdshot.h"
+#include "third_party/picocalc-shell/picocalc_shell.h"
 
 #include "dice.h" // DieType, RollResult, MAX_DICE, DETAIL_LEN, roll()
 #include "read_line.h"
@@ -29,12 +29,8 @@ uint16_t mustard = RGB(225, 173, 1);
 uint16_t spring_bouquet = RGB(109, 206, 135);
 uint16_t dusty_red = RGB(238, 75, 43);
 
-const char *responses[] = {
-    "Say What!?!",
-    "NOPE!",
-    "Are you kidding?!",
-    "Touch Grass!",
-    "Um, No?"};
+const char *responses[] = {"Say What!?!", "NOPE!", "Are you kidding?!",
+                           "Touch Grass!", "Um, No?"};
 
 // Structure to hold each parsed token
 typedef struct
@@ -66,12 +62,15 @@ int parse_dice_expression(const char *expr, Token *tokens, int max_tokens)
             count++;
             p++;
         }
-        // 3. Otherwise, read a dice specification (e.g., "4d3") or flat modifier (e.g., "5")
+        // 3. Otherwise, read a dice specification (e.g., "4d3") or flat
+        // modifier (e.g., "5")
         else if (isalnum((unsigned char)*p))
         {
             int len = 0;
-            // Read until we hit whitespace, an operator, or the end of the string
-            while (*p != '\0' && !isspace((unsigned char)*p) && *p != '+' && *p != '-')
+            // Read until we hit whitespace, an operator, or the end of the
+            // string
+            while (*p != '\0' && !isspace((unsigned char)*p) && *p != '+' &&
+                   *p != '-')
             {
                 if (len < 128)
                 {
@@ -135,28 +134,29 @@ int main()
         lcd_erase_line(MAX_ROW, 1, 39);
         if (read_line(rollstring, sizeof(rollstring)))
         {
-            if (strcmp(rollstring, "bootsel") == 0 || strcmp(rollstring, "bs") == 0)
+            if (strcmp(rollstring, "bootsel") == 0 ||
+                strcmp(rollstring, "bs") == 0)
             {
                 // reboot into BOOTSEL mode
                 reset_usb_boot(0, 0);
             }
-            else if (strcmp(rollstring, "exit") == 0
-                || strcmp(rollstring, "bye") == 0
-                || strcmp(rollstring, "loader") == 0)
+            else if (strcmp(rollstring, "exit") == 0 ||
+                     strcmp(rollstring, "bye") == 0 ||
+                     strcmp(rollstring, "loader") == 0)
             {
                 // leave your loop / quit
                 picocalc_shell_exit();
             }
-            else if (strcmp(rollstring, "screenshot") == 0
-                || strcmp(rollstring, "scr") == 0)
+            else if (strcmp(rollstring, "screenshot") == 0 ||
+                     strcmp(rollstring, "scr") == 0)
             {
                 char *saved;
                 lcd_screenshot(PICO_PROGRAM_NAME, saved, sizeof(saved));
                 continue;
             }
-            else if (strcmp(rollstring, "clear") == 0 
-                || strcmp(rollstring, "cls") == 0 
-                || strcmp(rollstring, "clr") == 0)
+            else if (strcmp(rollstring, "clear") == 0 ||
+                     strcmp(rollstring, "cls") == 0 ||
+                     strcmp(rollstring, "clr") == 0)
             {
                 lcd_scroll_clear();
                 continue;
@@ -171,9 +171,11 @@ int main()
                 char roll_formatted[40];
                 Token tokens[20];
 
-                snprintf(roll_formatted, sizeof(roll_formatted), "%-38s", r.rollstring);
+                snprintf(roll_formatted, sizeof(roll_formatted), "%-38s",
+                         r.rollstring);
                 snprintf(total, sizeof(total), "= %d", r.total);
-                snprintf(total_formatted, sizeof(total_formatted), "%38s", total);
+                snprintf(total_formatted, sizeof(total_formatted), "%38s",
+                         total);
 
                 lcd_set_foreground(spring_bouquet);
                 lcd_putstr(1, bottom_scroll_row, roll_formatted);
@@ -193,8 +195,10 @@ int main()
                     {
                         char token_string[128];
                         char token_final[128];
-                        snprintf(token_string, sizeof(token_string), "%s %s", operator_string, tokens[i].value);
-                        snprintf(token_final, sizeof(token_final), "%39s", token_string);
+                        snprintf(token_string, sizeof(token_string), "%s %s",
+                                 operator_string, tokens[i].value);
+                        snprintf(token_final, sizeof(token_final), "%39s",
+                                 token_string);
                         lcd_putstr(0, bottom_scroll_row, token_final);
                         lcd_scroll_up();
                         memset(token_string, 0, sizeof(token_string));
@@ -204,7 +208,8 @@ int main()
                     else
                     {
                         char token_string[128];
-                        snprintf(token_string, sizeof(token_string), "%39s", tokens[i].value);
+                        snprintf(token_string, sizeof(token_string), "%39s",
+                                 tokens[i].value);
                         lcd_putstr(0, bottom_scroll_row, token_string);
                         lcd_scroll_up();
                         memset(token_string, 0, sizeof(token_string));
@@ -224,8 +229,10 @@ int main()
                 lcd_putstr(1, bottom_scroll_row, rollstring);
                 lcd_scroll_up();
                 char response[40];
-                int selection = get_rand_32() % (sizeof(responses) / sizeof(responses[0]));
-                snprintf(response, sizeof(response), "%39s", responses[selection]);
+                int selection =
+                    get_rand_32() % (sizeof(responses) / sizeof(responses[0]));
+                snprintf(response, sizeof(response), "%39s",
+                         responses[selection]);
                 lcd_set_foreground(mustard);
                 lcd_putstr(0, bottom_scroll_row, response);
                 lcd_scroll_up();
