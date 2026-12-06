@@ -62,8 +62,8 @@ add_executable(dice-calculator
         drivers/sdcard.h
         drivers/southbridge.c
         drivers/southbridge.h
-        screenshot/lcdshot.c
-        screenshot/lcdshot.h
+        third_party/picocalc-extras/screenshot/lcdshot.c
+        third_party/picocalc-extras/screenshot/lcdshot.h
 )
 
 if(PICO_BOARD STREQUAL "pico2" OR PICO_BOARD STREQUAL "pimoroni_pico_plus2_rp2350")
@@ -109,9 +109,10 @@ target_link_libraries(dice-calculator
 # Add the standard include files to the build
 target_include_directories(dice-calculator PRIVATE
         ${CMAKE_CURRENT_LIST_DIR}
-        ${CMAKE_CURRENT_LIST_DIR}/screenshot
+        # ${CMAKE_CURRENT_LIST_DIR}/screenshot
         ${CMAKE_CURRENT_LIST_DIR}/drivers
         ${CMAKE_CURRENT_LIST_DIR}/third_party/picocalc-shell
+        ${CMAKE_CURRENT_LIST_DIR}/third_party/picocalc-extras/
 )
 
 # Add any user requested libraries
