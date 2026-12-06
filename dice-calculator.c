@@ -170,14 +170,36 @@ int main()
                 lcd_scroll_up();
                 lcd_set_foreground(mustard);
                 int num_tokens = parse_dice_expression(r.detail, tokens, 20);
+                char operator_string[8];
+                memset(operator_string, 0, sizeof(operator_string));
                 for (int i = 0; i < num_tokens; i++)
                 {
-                    char token_string[40];
-                    snprintf(token_string, sizeof(token_string), "%39s", tokens[i].value);
                     lcd_set_foreground(mustard);
-                    lcd_putstr(0, bottom_scroll_row, token_string);
-                    lcd_scroll_up();
-                    memset(token_string, 0, sizeof(token_string));
+                    if (tokens[i].is_operator)
+                    {
+                        strcpy(operator_string, tokens[i].value);
+                    }
+                    else if (i > 0)
+                    {
+                        char token_string[64];
+                        char token_final[64];
+                        snprintf(token_string, sizeof(token_string), "%s %s", operator_string, tokens[i].value);
+                        snprintf(token_final, sizeof(token_final), "%39s", token_string);
+                        lcd_putstr(0, bottom_scroll_row, token_final);
+                        lcd_scroll_up();
+                        memset(token_string, 0, sizeof(token_string));
+                        memset(token_final, 0, sizeof(token_final));
+                        memset(operator_string, 0, sizeof(operator_string));
+                    }
+                    else
+                    {
+                        char token_string[64];
+                        snprintf(token_string, sizeof(token_string), "%39s", tokens[i].value);
+                        lcd_putstr(0, bottom_scroll_row, token_string);
+                        lcd_scroll_up();
+                        memset(token_string, 0, sizeof(token_string));
+                        memset(operator_string, 0, sizeof(operator_string));
+                    }
                 }
                 lcd_set_foreground(dusty_red);
                 lcd_putstr(0, bottom_scroll_row, total_formatted);
