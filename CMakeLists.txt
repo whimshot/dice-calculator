@@ -83,7 +83,7 @@ foreach(f ff.c ff.h ffunicode.c diskio.h)
     endif()
     configure_file(${FATFS_SRC}/${f} ${FATFS_DIR}/${f} COPYONLY)
 endforeach()
-configure_file(drivers/fatfs/ffconf.h ${FATFS_DIR}/ffconf.h COPYONLY)
+configure_file(third_party/picocalc-text-starter/drivers/fatfs/ffconf.h ${FATFS_DIR}/ffconf.h COPYONLY)
 
 add_library(fatfs STATIC
         ${FATFS_DIR}/ff.c
@@ -92,10 +92,10 @@ add_library(fatfs STATIC
 target_include_directories(fatfs PUBLIC ${FATFS_DIR})
 
 pico_set_program_name(dice-calculator "Simple Dice Roll Calculator")
-pico_set_program_version(dice-calculator "1.0.1")
+pico_set_program_version(dice-calculator "1.0.2")
 
 # Generate PIO header
-pico_generate_pio_header(${PROJECT_NAME} ${CMAKE_CURRENT_LIST_DIR}/drivers/audio.pio)
+pico_generate_pio_header(${PROJECT_NAME} ${CMAKE_CURRENT_LIST_DIR}/third_party/picocalc-text-starter/drivers/audio.pio)
 
 # Modify the below lines to enable/disable output over UART/USB
 pico_enable_stdio_uart(dice-calculator 0)
@@ -109,7 +109,6 @@ target_link_libraries(dice-calculator
 # Add the standard include files to the build
 target_include_directories(dice-calculator PRIVATE
         ${CMAKE_CURRENT_LIST_DIR}
-        ${CMAKE_CURRENT_LIST_DIR}/drivers
         ${CMAKE_CURRENT_LIST_DIR}/third_party/picocalc-shell
         ${CMAKE_CURRENT_LIST_DIR}/third_party/picocalc-extras/
         ${CMAKE_CURRENT_LIST_DIR}/third_party/picocalc-text-starter/
