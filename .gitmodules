@@ -1,0 +1,3 @@
+[submodule "third_party/picocalc-extras"]
+	path = third_party/picocalc-extras
+	url = https://github.com/ctorkildson-netizen/picocalc-extras.git
