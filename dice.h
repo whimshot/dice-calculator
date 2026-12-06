@@ -38,7 +38,7 @@ extern const int die_sides[DIE_COUNT];
 extern const char *const die_names[DIE_COUNT];
 
 #define MAX_DICE 100   /* most dice allowed in one term */
-#define DETAIL_LEN 128 /* size of the breakdown buffer, including the '\0' */
+#define DETAIL_LEN 256 /* size of the breakdown buffer, including the '\0' */
 
 /* What roll() hands back to the caller. */
 typedef struct

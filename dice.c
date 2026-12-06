@@ -357,7 +357,6 @@ int roll(const char *expr, RollResult *res)
     out_left = DETAIL_LEN;
     res->detail[0] = '\0';
     strcpy(res->rollstring, expr);
-    // to_uppercase(res->rollstring);
 
     // The first term, then any number of "+ term" / "- term" after it.
     // Evaluation is strictly left to right, which is all + and - need.
