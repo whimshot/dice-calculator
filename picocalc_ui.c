@@ -150,6 +150,11 @@ int main()
             else if (strcmp(rollstring, "screenshot") == 0 ||
                      strcmp(rollstring, "scr") == 0)
             {
+                /*
+                    Clear out the command line before taking
+                    the screenshot.
+                */
+                lcd_erase_line(MAX_ROW, 1, 39);
                 char *saved;
                 lcd_screenshot(PICO_PROGRAM_NAME, saved, sizeof(saved));
                 continue;
