@@ -3,4 +3,4 @@
 	url = https://github.com/ctorkildson-netizen/picocalc-extras.git
 [submodule "third_party/picocalc-text-starter"]
 	path = third_party/picocalc-text-starter
-	url = https://github.com/BlairLeduc/picocalc-text-starter.git
+	url = git@github.com:whimshot/picocalc-text-starter.git
