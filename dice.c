@@ -259,6 +259,25 @@ static int cmp_int(const void *a, const void *b)
  * Grammar: term
  * ------------------------------------------------------------------------ */
 
+ /*
+ * If the text at the cursor is exactly 'word' (case-insensitive), consume
+ * it and return 1. Otherwise leave the cursor alone and return 0.
+ * 'word' must be lower case.
+ */
+static int match_word(const char *word)
+{
+    const char *q = p;
+    while (*word)
+    {
+        if (tolower((unsigned char)*q) != *word)
+            return 0;
+        q++;
+        word++;
+    }
+    p = q;
+    return 1;
+}
+
 /*
  * Parse and evaluate one term: either a plain number ("3") or a dice roll
  * ("2d6", "d20", "4d6kh3"). Appends a description of what happened to the
@@ -274,41 +293,48 @@ static int term(void)
     if (!ok)
         return 0;
 
-    if (*p != 'd' && *p != 'D')
+    int type;
+    if (match_word("coin") || match_word("c")) // "coin" must be tried first
     {
-        // No count and no 'd' means there is no term here at all: empty
-        // input, a leading/trailing operator ("+3", "2d6+"), or junk.
+        type = COIN; // shorthand for d2
+    }
+    else if (*p == 'd' || *p == 'D')
+    {
+        p++; // consume the 'd'
+
+        int sides;
+        if (*p == '%')
+        {
+            p++;
+            sides = 100;
+        }
+        else
+            sides = number();
+        if (!ok)
+            return 0;
+
+        type = die_from_sides(sides);
+    }
+    else
+    {
+        // No 'd' and no coin keyword: this is either a plain constant or
+        // no term at all.
         if (!has_count)
         {
             ok = 0;
             return 0;
         }
-        // A number with no 'd' after it is a constant like the "3" in "2d6+3".
         emit("%d", count);
         return count;
     }
-    p++; // consume the 'd'
-
-    // Number of sides: either "%" (percentile shorthand) or a number.
-    int sides;
-    if (*p == '%')
-    {
-        p++;
-        sides = 100;
-    } /* d% == d100 */
-    else
-        sides = number();
-    if (!ok)
-        return 0;
 
     // Validate: the die must exist in our table and the count must be sane.
-    int type = die_from_sides(sides);
     if (type < 0 || count < 1 || count > MAX_DICE)
     {
         ok = 0;
         return 0;
     }
-
+    
     // Roll every die. 'rolls' keeps the original order (for display);
     // 'sorted' is a copy we can sort for keep-highest / keep-lowest.
     int rolls[MAX_DICE], sorted[MAX_DICE];
