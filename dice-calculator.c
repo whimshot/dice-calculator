@@ -39,7 +39,7 @@ const char *responses[] = {
 // Structure to hold each parsed token
 typedef struct
 {
-    char value[32];
+    char value[128];
     int is_operator; // 1 for '+' or '-', 0 for dice/numbers
 } Token;
 
@@ -73,7 +73,7 @@ int parse_dice_expression(const char *expr, Token *tokens, int max_tokens)
             // Read until we hit whitespace, an operator, or the end of the string
             while (*p != '\0' && !isspace((unsigned char)*p) && *p != '+' && *p != '-')
             {
-                if (len < 31)
+                if (len < 128)
                 {
                     tokens[count].value[len++] = *p;
                 }
@@ -104,7 +104,7 @@ void setup_split_screen(void)
     lcd_define_scrolling(top_pixels, bottom_pixels);
 
     // 2. Draw static header (row 0) and footer (MAX_ROW)
-    char topbar[40];
+    char topbar[64];
     snprintf(topbar, sizeof(topbar), "%39s", "Simple Dice Roll Calculator");
     lcd_set_underscore(true);
     lcd_set_bold(true);
@@ -135,7 +135,7 @@ int main()
         lcd_erase_line(MAX_ROW, 1, 39);
         if (read_line(rollstring, sizeof(rollstring)))
         {
-            if (strcmp(rollstring, "bootsel") == 0)
+            if (strcmp(rollstring, "bootsel") == 0 || strcmp(rollstring, "bs") == 0)
             {
                 // reboot into BOOTSEL mode
                 reset_usb_boot(0, 0);
@@ -161,15 +161,15 @@ int main()
                 char roll_formatted[40];
                 Token tokens[20];
 
-                snprintf(roll_formatted, sizeof(roll_formatted), "%-39s", r.rollstring);
+                snprintf(roll_formatted, sizeof(roll_formatted), "%-38s", r.rollstring);
                 snprintf(total, sizeof(total), "= %d", r.total);
-                snprintf(total_formatted, sizeof(total_formatted), "%39s", total);
+                snprintf(total_formatted, sizeof(total_formatted), "%38s", total);
 
                 lcd_set_foreground(spring_bouquet);
                 lcd_putstr(1, bottom_scroll_row, roll_formatted);
                 lcd_scroll_up();
                 lcd_set_foreground(mustard);
-                int num_tokens = parse_dice_expression(r.detail, tokens, 20);
+                int num_tokens = parse_dice_expression(r.detail, tokens, 64);
                 char operator_string[8];
                 memset(operator_string, 0, sizeof(operator_string));
                 for (int i = 0; i < num_tokens; i++)
@@ -181,8 +181,8 @@ int main()
                     }
                     else if (i > 0)
                     {
-                        char token_string[64];
-                        char token_final[64];
+                        char token_string[128];
+                        char token_final[128];
                         snprintf(token_string, sizeof(token_string), "%s %s", operator_string, tokens[i].value);
                         snprintf(token_final, sizeof(token_final), "%39s", token_string);
                         lcd_putstr(0, bottom_scroll_row, token_final);
@@ -193,7 +193,7 @@ int main()
                     }
                     else
                     {
-                        char token_string[64];
+                        char token_string[128];
                         snprintf(token_string, sizeof(token_string), "%39s", tokens[i].value);
                         lcd_putstr(0, bottom_scroll_row, token_string);
                         lcd_scroll_up();
@@ -219,6 +219,7 @@ int main()
                 lcd_set_foreground(mustard);
                 lcd_putstr(0, bottom_scroll_row, response);
                 lcd_scroll_up();
+                lcd_set_foreground(white);
             }
             lcd_erase_line(MAX_ROW, 1, 39);
         }
