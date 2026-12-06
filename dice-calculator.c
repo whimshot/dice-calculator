@@ -140,15 +140,25 @@ int main()
                 // reboot into BOOTSEL mode
                 reset_usb_boot(0, 0);
             }
-            else if (strcmp(rollstring, "exit") == 0)
+            else if (strcmp(rollstring, "exit") == 0
+                || strcmp(rollstring, "bye") == 0
+                || strcmp(rollstring, "loader") == 0)
             {
                 // leave your loop / quit
                 picocalc_shell_exit();
             }
-            else if (strcmp(rollstring, "screenshot") == 0 || strcmp(rollstring, "scr") == 0)
+            else if (strcmp(rollstring, "screenshot") == 0
+                || strcmp(rollstring, "scr") == 0)
             {
                 char *saved;
                 lcd_screenshot(PICO_PROGRAM_NAME, saved, sizeof(saved));
+                continue;
+            }
+            else if (strcmp(rollstring, "clear") == 0 
+                || strcmp(rollstring, "cls") == 0 
+                || strcmp(rollstring, "clr") == 0)
+            {
+                lcd_scroll_clear();
                 continue;
             }
 
