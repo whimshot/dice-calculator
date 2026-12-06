@@ -92,7 +92,7 @@ add_library(fatfs STATIC
 target_include_directories(fatfs PUBLIC ${FATFS_DIR})
 
 pico_set_program_name(dice-calculator "Simple Dice Roll Calculator")
-pico_set_program_version(dice-calculator "1.0.2")
+pico_set_program_version(dice-calculator "1.0.3")
 
 # Generate PIO header
 pico_generate_pio_header(${PROJECT_NAME} ${CMAKE_CURRENT_LIST_DIR}/third_party/picocalc-text-starter/drivers/audio.pio)
