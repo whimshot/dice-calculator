@@ -39,31 +39,31 @@ add_executable(DiceCalc
         picocalc_ui.c 
         dice.c
         read_line.c
-        third_party/picocalc-text-starter/drivers/audio.c
-        third_party/picocalc-text-starter/drivers/audio.h
-        third_party/picocalc-text-starter/drivers/clib.c
-        third_party/picocalc-text-starter/drivers/diskio.c
-        third_party/picocalc-text-starter/drivers/display.c
-        third_party/picocalc-text-starter/drivers/display.h
-        third_party/picocalc-text-starter/drivers/filesystem.c
-        third_party/picocalc-text-starter/drivers/filesystem.h
-        third_party/picocalc-text-starter/drivers/font-5x10.c
-        third_party/picocalc-text-starter/drivers/font-8x10.c
-        third_party/picocalc-text-starter/drivers/font.h
-        third_party/picocalc-text-starter/drivers/keyboard.c
-        third_party/picocalc-text-starter/drivers/keyboard.h
-        third_party/picocalc-text-starter/drivers/lcd.c
-        third_party/picocalc-text-starter/drivers/lcd.h
-        third_party/picocalc-text-starter/drivers/onboard_led.c
-        third_party/picocalc-text-starter/drivers/onboard_led.h
-        third_party/picocalc-text-starter/drivers/picocalc.c
-        third_party/picocalc-text-starter/drivers/picocalc.h
-        third_party/picocalc-text-starter/drivers/sdcard.c
-        third_party/picocalc-text-starter/drivers/sdcard.h
-        third_party/picocalc-text-starter/drivers/southbridge.c
-        third_party/picocalc-text-starter/drivers/southbridge.h
-        third_party/picocalc-extras/screenshot/lcdshot.c
-        third_party/picocalc-extras/screenshot/lcdshot.h
+        external/picocalc-text-starter/drivers/audio.c
+        external/picocalc-text-starter/drivers/audio.h
+        external/picocalc-text-starter/drivers/clib.c
+        external/picocalc-text-starter/drivers/diskio.c
+        external/picocalc-text-starter/drivers/display.c
+        external/picocalc-text-starter/drivers/display.h
+        external/picocalc-text-starter/drivers/filesystem.c
+        external/picocalc-text-starter/drivers/filesystem.h
+        external/picocalc-text-starter/drivers/font-5x10.c
+        external/picocalc-text-starter/drivers/font-8x10.c
+        external/picocalc-text-starter/drivers/font.h
+        external/picocalc-text-starter/drivers/keyboard.c
+        external/picocalc-text-starter/drivers/keyboard.h
+        external/picocalc-text-starter/drivers/lcd.c
+        external/picocalc-text-starter/drivers/lcd.h
+        external/picocalc-text-starter/drivers/onboard_led.c
+        external/picocalc-text-starter/drivers/onboard_led.h
+        external/picocalc-text-starter/drivers/picocalc.c
+        external/picocalc-text-starter/drivers/picocalc.h
+        external/picocalc-text-starter/drivers/sdcard.c
+        external/picocalc-text-starter/drivers/sdcard.h
+        external/picocalc-text-starter/drivers/southbridge.c
+        external/picocalc-text-starter/drivers/southbridge.h
+        external/picocalc-extras/screenshot/lcdshot.c
+        external/picocalc-extras/screenshot/lcdshot.h
 )
 
 if(PICO_BOARD STREQUAL "pico2" OR PICO_BOARD STREQUAL "pimoroni_pico_plus2_rp2350")
@@ -83,7 +83,7 @@ foreach(f ff.c ff.h ffunicode.c diskio.h)
     endif()
     configure_file(${FATFS_SRC}/${f} ${FATFS_DIR}/${f} COPYONLY)
 endforeach()
-configure_file(third_party/picocalc-text-starter/drivers/fatfs/ffconf.h ${FATFS_DIR}/ffconf.h COPYONLY)
+configure_file(external/picocalc-text-starter/drivers/fatfs/ffconf.h ${FATFS_DIR}/ffconf.h COPYONLY)
 
 add_library(fatfs STATIC
         ${FATFS_DIR}/ff.c
@@ -95,7 +95,7 @@ pico_set_program_name(DiceCalc "A Dice Rolling Calculator")
 pico_set_program_version(DiceCalc "1.0.9")
 
 # Generate PIO header
-pico_generate_pio_header(${PROJECT_NAME} ${CMAKE_CURRENT_LIST_DIR}/third_party/picocalc-text-starter/drivers/audio.pio)
+pico_generate_pio_header(${PROJECT_NAME} ${CMAKE_CURRENT_LIST_DIR}/external/picocalc-text-starter/drivers/audio.pio)
 
 # Modify the below lines to enable/disable output over UART/USB
 pico_enable_stdio_uart(DiceCalc 0)
@@ -109,9 +109,9 @@ target_link_libraries(DiceCalc
 # Add the standard include files to the build
 target_include_directories(DiceCalc PRIVATE
         ${CMAKE_CURRENT_LIST_DIR}
-        ${CMAKE_CURRENT_LIST_DIR}/third_party/picocalc-shell
-        ${CMAKE_CURRENT_LIST_DIR}/third_party/picocalc-extras/
-        ${CMAKE_CURRENT_LIST_DIR}/third_party/picocalc-text-starter/
+        ${CMAKE_CURRENT_LIST_DIR}/external/picocalc-shell
+        ${CMAKE_CURRENT_LIST_DIR}/external/picocalc-extras/
+        ${CMAKE_CURRENT_LIST_DIR}/external/picocalc-text-starter/
 )
 
 # Add any user requested libraries
