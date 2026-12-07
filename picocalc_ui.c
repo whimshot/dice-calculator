@@ -24,7 +24,7 @@ volatile bool user_interrupt = false;
  * Demo
  * ------------------------------------------------------------------------ */
 
-uint16_t white = RGB(255, 255, 255);
+uint16_t white = RGB(224, 224, 224);
 uint16_t mustard = RGB(225, 173, 1);
 uint16_t spring_bouquet = RGB(109, 206, 135);
 uint16_t dusty_red = RGB(238, 75, 43);
@@ -98,8 +98,8 @@ void setup_split_screen(void)
     // 1. Freeze top 1 text row and bottom 1 text row (in pixels)
     uint16_t top_pixels = 2 * GLYPH_HEIGHT;
     uint16_t bottom_pixels = 3 * GLYPH_HEIGHT;
+    lcd_set_foreground(white);
     lcd_solid_rectangle(white, 0, 290, 319, 1);
-
     lcd_define_scrolling(top_pixels, bottom_pixels);
 
     // 2. Draw static header (row 0) and footer (MAX_ROW)
