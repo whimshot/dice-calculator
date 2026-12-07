@@ -25,6 +25,8 @@ endif()
 # ====================================================================================
 set(PICO_BOARD pimoroni_pico_plus2_w_rp2350 CACHE STRING "Board type")
 
+set(TARGET_DEVICE PicoCalc CACHE STRING "Targeted Device (PicoCalc | MacroPad)")
+
 # Pull in Raspberry Pi Pico SDK (must be before project)
 include(pico_sdk_import.cmake)
 
@@ -33,41 +35,82 @@ project(DiceCalc C CXX ASM)
 # Initialise the Raspberry Pi Pico SDK
 pico_sdk_init()
 
+file(GLOB U8G2_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/external/u8g2/csrc/*.c")
+
+file(GLOB PICOCALC_TEXT_STARTER_SOURCES CONFIGURE_DEPENDS
+    "${CMAKE_CURRENT_SOURCE_DIR}/external/picocalc-text-starter/*.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/external/picocalc-text-starter/*.h")
+file(GLOB PICOCALC_EXTRAS_SCREENSHOT_SOURCES CONFIGURE_DEPENDS
+    "${CMAKE_CURRENT_SOURCE_DIR}/external/picocalc-extras/screenshot/lcd*.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/external/picocalc-extras/screenshot/lcd*.h")
+file(GLOB PICOCALC_UI CONFIGURE_DEPENDS 
+    "${CMAKE_CURRENT_SOURCE_DIR}/PicoCalc/*.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/PicoCalc/*.h")
+
 # Add executable. Default name is the project name, version 0.1
 
-add_executable(DiceCalc
-        picocalc_ui.c 
-        dice.c
-        read_line.c
-        external/picocalc-text-starter/drivers/audio.c
-        external/picocalc-text-starter/drivers/audio.h
-        external/picocalc-text-starter/drivers/clib.c
-        external/picocalc-text-starter/drivers/diskio.c
-        external/picocalc-text-starter/drivers/display.c
-        external/picocalc-text-starter/drivers/display.h
-        external/picocalc-text-starter/drivers/filesystem.c
-        external/picocalc-text-starter/drivers/filesystem.h
-        external/picocalc-text-starter/drivers/font-5x10.c
-        external/picocalc-text-starter/drivers/font-8x10.c
-        external/picocalc-text-starter/drivers/font.h
-        external/picocalc-text-starter/drivers/keyboard.c
-        external/picocalc-text-starter/drivers/keyboard.h
-        external/picocalc-text-starter/drivers/lcd.c
-        external/picocalc-text-starter/drivers/lcd.h
-        external/picocalc-text-starter/drivers/onboard_led.c
-        external/picocalc-text-starter/drivers/onboard_led.h
-        external/picocalc-text-starter/drivers/picocalc.c
-        external/picocalc-text-starter/drivers/picocalc.h
-        external/picocalc-text-starter/drivers/sdcard.c
-        external/picocalc-text-starter/drivers/sdcard.h
-        external/picocalc-text-starter/drivers/southbridge.c
-        external/picocalc-text-starter/drivers/southbridge.h
-        external/picocalc-extras/screenshot/lcdshot.c
-        external/picocalc-extras/screenshot/lcdshot.h
-)
+if( PICO_BOARD STREQUAL "pico2" OR
+    PICO_BOARD STREQUAL "pico2_w" OR
+    PICO_BOARD STREQUAL "pimoroni_pico_plus2_rp2350" OR
+    PICO_BOARD STREQUAL "pimoroni_pico_plus2_w_rp2350")
+    add_executable(DiceCalc
+            dice.c
+            PicoCalc/picocalc_ui.c 
+            PicoCalc/read_line.c
+            external/tiny-regex-c/re.c
+            external/tiny-regex-c/re.h
+            external/tinyexpr/tinyexpr.c
+            external/tinyexpr/tinyexpr.h
+            external/picocalc-extras/screenshot/lcdshot.c
+            external/picocalc-extras/screenshot/lcdshot.h
+            external/picocalc-text-starter/drivers/audio.c
+            external/picocalc-text-starter/drivers/audio.h
+            external/picocalc-text-starter/drivers/clib.c
+            external/picocalc-text-starter/drivers/diskio.c
+            external/picocalc-text-starter/drivers/display.c
+            external/picocalc-text-starter/drivers/display.h
+            external/picocalc-text-starter/drivers/filesystem.c
+            external/picocalc-text-starter/drivers/filesystem.h
+            external/picocalc-text-starter/drivers/font-5x10.c
+            external/picocalc-text-starter/drivers/font-8x10.c
+            external/picocalc-text-starter/drivers/font.h
+            external/picocalc-text-starter/drivers/keyboard.c
+            external/picocalc-text-starter/drivers/keyboard.h
+            external/picocalc-text-starter/drivers/lcd.c
+            external/picocalc-text-starter/drivers/lcd.h
+            external/picocalc-text-starter/drivers/onboard_led.c
+            external/picocalc-text-starter/drivers/onboard_led.h
+            external/picocalc-text-starter/drivers/picocalc.c
+            external/picocalc-text-starter/drivers/picocalc.h
+            external/picocalc-text-starter/drivers/sdcard.c
+            external/picocalc-text-starter/drivers/sdcard.h
+            external/picocalc-text-starter/drivers/southbridge.c
+            external/picocalc-text-starter/drivers/southbridge.h
+    )
+endif()
 
-if(PICO_BOARD STREQUAL "pico2" OR PICO_BOARD STREQUAL "pimoroni_pico_plus2_rp2350")
-    list(APPEND SOURCES screenshot/lcdshot.c screenshot/lcdshot.h)
+if( PICO_BOARD STREQUAL "adafruit_macropad_rp2040")
+    add_executable(DiceCalc
+            dice.c
+            MacroPad/macropad.c
+            external/tiny-regex-c/re.c
+            external/tiny-regex-c/re.h
+            external/tinyexpr/tinyexpr.c
+            external/tinyexpr/tinyexpr.h
+            ${U8G2_SOURCES}
+    )
+endif()
+
+# if(PICO_BOARD STREQUAL "pico2" OR PICO_BOARD STREQUAL "pimoroni_pico_plus2_rp2350")
+#     list(APPEND SOURCES screenshot/lcdshot.c screenshot/lcdshot.h)
+# endif()
+
+if(TARGET_DEVICE STREQUAL "PicoCalc")
+    list(APPEND SOURCES
+        ${PICOCALC_TEXT_STARTER_SOURCES}
+        ${PICOCALC_EXTRAS_SCREENSHOT_SOURCES}
+        ${PICOCALC_UI}
+        )
 endif()
 
 # ChaN's FatFs (http://elm-chan.org/fsw/ff/) for the SD card. The Pico SDK
@@ -96,6 +139,8 @@ pico_set_program_version(DiceCalc "1.0.10")
 
 # Generate PIO header
 pico_generate_pio_header(${PROJECT_NAME} ${CMAKE_CURRENT_LIST_DIR}/external/picocalc-text-starter/drivers/audio.pio)
+# Generate ws2812.pio.h from ws2812.pio into the build directory
+pico_generate_pio_header(${PROJECT_NAME} ${CMAKE_CURRENT_LIST_DIR}/MacroPad/ws2812.pio)
 
 # Modify the below lines to enable/disable output over UART/USB
 pico_enable_stdio_uart(DiceCalc 0)
@@ -109,26 +154,45 @@ target_link_libraries(DiceCalc
 # Add the standard include files to the build
 target_include_directories(DiceCalc PRIVATE
         ${CMAKE_CURRENT_LIST_DIR}
-        ${CMAKE_CURRENT_LIST_DIR}/external/picocalc-shell
+        ${CMAKE_CURRENT_LIST_DIR}/PicoCalc/
+        ${CMAKE_CURRENT_LIST_DIR}/MacroPad/
+        ${CMAKE_CURRENT_LIST_DIR}/external/picocalc-shell/
         ${CMAKE_CURRENT_LIST_DIR}/external/picocalc-extras/
         ${CMAKE_CURRENT_LIST_DIR}/external/picocalc-text-starter/
+        ${CMAKE_CURRENT_LIST_DIR}/external/u8g2/csrc/
+        ${CMAKE_CURRENT_LIST_DIR}/external/tinyexpr/
+        ${CMAKE_CURRENT_LIST_DIR}/external/tiny-regex-c/
 )
 
 # Add any user requested libraries
-target_link_libraries(DiceCalc 
-        fatfs
-        hardware_clocks        
-        hardware_gpio
-        hardware_i2c
-        hardware_pio
-        hardware_powman
-        hardware_spi
-        pico_float
-        pico_printf
-        pico_rand
-        pico_status_led
-        pico_stdlib
-)
+if( PICO_BOARD STREQUAL "pico2" OR
+    PICO_BOARD STREQUAL "pico2_w" OR
+    PICO_BOARD STREQUAL "pimoroni_pico_plus2_rp2350" OR
+    PICO_BOARD STREQUAL "pimoroni_pico_plus2_w_rp2350")
+    target_link_libraries(DiceCalc 
+            fatfs
+            hardware_clocks        
+            hardware_gpio
+            hardware_i2c
+            hardware_pio
+            hardware_powman
+            hardware_spi
+            pico_float
+            pico_printf
+            pico_rand
+            pico_status_led
+            pico_stdlib
+    )
+endif()
+
+if( PICO_BOARD STREQUAL "adafruit_macropad_rp2040")
+    target_link_libraries(DiceCalc 
+            pico_stdlib
+            hardware_pio
+            hardware_spi
+            pico_rand
+    )
+endif()
 
 pico_add_extra_outputs(DiceCalc)
 
