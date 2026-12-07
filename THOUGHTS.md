@@ -67,7 +67,6 @@ Starting with $3\text{d}4+5\text{d}8\text{kl}2+4$. We need to do the following:
   - [ ] Division ${3\text{d}4} \div {5\text{d}8\text{kl}2}$ or $\frac{3\text{d}4}{5\text{d}8\text{kl}2}$
   - [ ] Exponents ${3\text{d}4}^{5\text{d}8\text{kl}2}$
 
-
 ## 3. Useful Libraries
 
 ### 3.1. Use *tiny-regex-c* To Capture Dice Roll Definitions
