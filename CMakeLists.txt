@@ -28,14 +28,14 @@ set(PICO_BOARD pimoroni_pico_plus2_w_rp2350 CACHE STRING "Board type")
 # Pull in Raspberry Pi Pico SDK (must be before project)
 include(pico_sdk_import.cmake)
 
-project(dice-calculator C CXX ASM)
+project(DiceCalc C CXX ASM)
 
 # Initialise the Raspberry Pi Pico SDK
 pico_sdk_init()
 
 # Add executable. Default name is the project name, version 0.1
 
-add_executable(dice-calculator
+add_executable(DiceCalc
         picocalc_ui.c 
         dice.c
         read_line.c
@@ -91,23 +91,23 @@ add_library(fatfs STATIC
         )
 target_include_directories(fatfs PUBLIC ${FATFS_DIR})
 
-pico_set_program_name(dice-calculator "Simple Dice Roll Calculator")
-pico_set_program_version(dice-calculator "1.0.6")
+pico_set_program_name(DiceCalc "Simple Dice Roll Calculator")
+pico_set_program_version(DiceCalc "1.0.6")
 
 # Generate PIO header
 pico_generate_pio_header(${PROJECT_NAME} ${CMAKE_CURRENT_LIST_DIR}/third_party/picocalc-text-starter/drivers/audio.pio)
 
 # Modify the below lines to enable/disable output over UART/USB
-pico_enable_stdio_uart(dice-calculator 0)
-pico_enable_stdio_usb(dice-calculator 1)
+pico_enable_stdio_uart(DiceCalc 0)
+pico_enable_stdio_usb(DiceCalc 1)
 
 # Add the standard library to the build
-target_link_libraries(dice-calculator
+target_link_libraries(DiceCalc
         pico_stdlib
 )
 
 # Add the standard include files to the build
-target_include_directories(dice-calculator PRIVATE
+target_include_directories(DiceCalc PRIVATE
         ${CMAKE_CURRENT_LIST_DIR}
         ${CMAKE_CURRENT_LIST_DIR}/third_party/picocalc-shell
         ${CMAKE_CURRENT_LIST_DIR}/third_party/picocalc-extras/
@@ -115,7 +115,7 @@ target_include_directories(dice-calculator PRIVATE
 )
 
 # Add any user requested libraries
-target_link_libraries(dice-calculator 
+target_link_libraries(DiceCalc 
         fatfs
         hardware_clocks        
         hardware_gpio
@@ -130,5 +130,5 @@ target_link_libraries(dice-calculator
         pico_stdlib
 )
 
-pico_add_extra_outputs(dice-calculator)
+pico_add_extra_outputs(DiceCalc)
 
