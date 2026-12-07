@@ -86,9 +86,9 @@
  * Designated initializers ([COIN] = 2) mean the order here doesn't matter
  * and a missing entry would be zero (which would break roll_die).
  */
-const int die_sides[DIE_COUNT] = {[COIN] = 2, [D4] = 4,    [D6] = 6,
-                                  [D8] = 8,   [D10] = 10,  [D12] = 12,
-                                  [D20] = 20, [D100] = 100};
+const int die_sides[DIE_COUNT] = {[COIN] = 2, [D4] = 4,   [D6] = 6,
+                                  [D8] = 8,   [D10] = 10, [D12] = 12,
+                                  [D16] = 16, [D20] = 20, [D100] = 100};
 
 /*
  * Display name for each die, used in the roll breakdown, e.g. "D6[4,2]".
@@ -96,8 +96,12 @@ const int die_sides[DIE_COUNT] = {[COIN] = 2, [D4] = 4,    [D6] = 6,
  * so the whole table can live in flash instead of using precious RAM.
  */
 const char *const die_names[DIE_COUNT] = {
-    [COIN] = "COIN", [D4] = "D4",   [D6] = "D6",   [D8] = "D8",
-    [D10] = "D10",   [D12] = "D12", [D20] = "D20", [D100] = "D100"};
+    [COIN] = "COIN", [D4] = "D4",   [D6] = "D6",
+    [D8] = "D8",     [D10] = "D10", [D12] = "D12",
+    [D16] = "D16",   [D20] = "D20", [D100] = "D100"};
+
+char digits[16] = {'0', '1', '2', '3', '4', '5', '6', '7',
+                   '8', '9', 'A', 'B', 'C', 'D', 'E', 'F'};
 
 /* ------------------------------------------------------------------------
  * Parser state
@@ -357,7 +361,7 @@ static int term(void)
             return 0;
         }
         emit("%d", count);
-        gmit("%d", count);
+        gmit("%c", digits[count]);
         return count;
     }
 
@@ -385,7 +389,7 @@ static int term(void)
         else
         {
             emit("%d", rolls[i]);
-            gmit("%d", rolls[i] - 1);
+            gmit("%c", digits[rolls[i] - 1]);
         }
     }
     emit("]");
@@ -438,7 +442,8 @@ int roll(const char *expr, RollResult *res)
     gen = res->generated;
     gen_left = sizeof(res->generated);
     res->generated[0] = '\0';
-    snprintf(res->rollstring, sizeof res->rollstring, "%s", expr);;
+    snprintf(res->rollstring, sizeof res->rollstring, "%s", expr);
+    ;
 
     // The first term, then any number of "+ term" / "- term" after it.
     // Evaluation is strictly left to right, which is all + and - need.

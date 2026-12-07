@@ -30,6 +30,7 @@ extern "C"
         D8,
         D10,
         D12,
+        D16,
         D20,
         D100,
         DIE_COUNT
@@ -50,8 +51,12 @@ extern "C"
         /*
             Where sides <= 8 store the individual rolls as a string
             4c ->  COIN[H,H,H,T] -> 1110 a random 4bit binary number.
+
+            generated: stores the number generated
+            base: stores the base of the number generated (no. of sides)
         */
         char generated[DETAIL_LEN];
+        int base;
     } RollResult;
 
     /*
