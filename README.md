@@ -21,6 +21,7 @@ It returns both the total and a readable breakdown of every die rolled.
 | `d20`        | One twenty-sided die (the count defaults to 1)       |
 | `2d6`        | Two six-sided dice, summed                           |
 | `d%`         | Percentile die, same as `d100`                       |
+| `c` & `coin` | Coin flip, same as `d2`                              |
 | `4d6kh3`     | Roll 4d6, keep the highest 3                         |
 | `2d20kl1`    | Roll 2d20, keep the lowest 1                         |
 | `4d6kh`      | A bare `kh` / `kl` keeps 1 die                       |
@@ -163,20 +164,20 @@ These are parse errors:
 
 ### Examples
 
-| Input         | Result                                           |
-|---------------|--------------------------------------------------|
-| `d20`         | Valid: one d20                                   |
-| `2d6 + 3`     | Valid                                            |
-| `4D6Kh3`      | Valid (`D` and `K` may be upper case)            |
-| `4d6kh`       | Valid: keeps the single highest die              |
-| `2d 6`        | Valid (whitespace after `d` is allowed)          |
-| `d%`          | Valid: same as `d100`                            |
-| `0d6`         | Error: count must be at least 1                  |
-| `d7`          | Error: no such die                               |
-| `2 d6`        | Error: whitespace before `d`                     |
-| `4d6KH3`      | Error: `H` must be lower case                    |
-| `3d6x`        | Error: trailing character                        |
-| `-1d6`        | Error: no unary minus                            |
+| Input                  | Result                                           |
+|------------------------|--------------------------------------------------|
+| $\text{d}20$           | Valid: one $\text{d}20$                          |
+| $2\text{d}6 + 3$       | Valid                                            |
+| $4\text{D}6\text{Kh}3$ | Valid (`D` and `K` may be upper case)            |
+| $4\text{d}6\text{kh}$  | Valid: keeps the single highest die              |
+| $2\text{d }6$          | Valid (whitespace after `d` is allowed)          |
+| d%                     | Valid: same as `d100`                            |
+| $0\text{d}6$           | Error: count must be at least 1                  |
+| $\text{d}7$            | Error: no such die                               |
+| $2 \text{d}6$          | Error: whitespace before `d`                     |
+| $4\text{d}6\text{KH}3$ | Error: `H` must be lower case                    |
+| $3\text{d}6\text{x}$   | Error: trailing character                        |
+| $-1\text{d}6$          | Error: no unary minus                            |
 
 ### How the pieces fit together
 
@@ -200,4 +201,7 @@ Add an entry to the `DieType` enum (before `DIE_COUNT`) and to both the `die_sid
 - Exploding dice (`!`), with a depth cap
 - Rerolls (`r`) and success counting (`>`)
 - Multiplication and parentheses via an extra `factor` level in the grammar
-- Aliases like `coin` or `c` for `d2`
+- ~~Aliases like `coin` or `c` for `d2`~~
+- Use individual rolls to generate an integer of the form
+  $(d_k \ldots d_3 d_2 d_1)_n$ where $n$ = die sides. $3\text{d}6$ would
+  generate a 3 digit integer of base 6.
