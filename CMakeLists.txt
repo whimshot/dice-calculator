@@ -91,7 +91,7 @@ add_library(fatfs STATIC
         )
 target_include_directories(fatfs PUBLIC ${FATFS_DIR})
 
-pico_set_program_name(DiceCalc "Simple Dice Roll Calculator")
+pico_set_program_name(DiceCalc "The Dice Calculator")
 pico_set_program_version(DiceCalc "1.0.6")
 
 # Generate PIO header
