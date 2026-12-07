@@ -16,6 +16,9 @@
 #include <stdio.h>       // getchar(), EOF
 #include "drivers/lcd.h" // MAX_ROW, lcd_erase_line(), lcd_putstr()
 
+const int INPUT_ROW = MAX_ROW - 1;
+const int INPUT_COLUMN = 2;
+
 /*
  * Read one line of input into buf.
  *
@@ -66,8 +69,8 @@ char *read_line(char *buf, size_t size)
             buf[i] = '\0'; // terminate before drawing, lcd_putstr needs a string
             // putchar('\n');
             // Final redraw so the finished line is left on screen.
-            lcd_erase_line(MAX_ROW - 1, start_column, 38);
-            lcd_putstr(2, MAX_ROW - 1, buf);
+            lcd_erase_line(INPUT_ROW, start_column, 38);
+            lcd_putstr(INPUT_COLUMN, INPUT_ROW, buf);
             // buf[i++] = '\n';
             break;
         }
@@ -83,8 +86,8 @@ char *read_line(char *buf, size_t size)
             {
                 i--;
                 buf[i] = '\0'; // drop the last character
-                lcd_erase_line(MAX_ROW - 1, start_column, 38);
-                lcd_putstr(2, MAX_ROW - 1, buf); // redraw what's left
+                lcd_erase_line(INPUT_ROW, start_column, 38);
+                lcd_putstr(INPUT_COLUMN, INPUT_ROW, buf); // redraw what's left
             }
             // Never store the backspace itself; go read the next key.
             continue;
@@ -106,8 +109,8 @@ char *read_line(char *buf, size_t size)
         // Erase the whole input area, then draw the buffer from the left
         // edge. Redrawing everything each time is simple and also handles
         // the line shrinking after a backspace.
-        lcd_erase_line(MAX_ROW - 1, start_column, 38);
-        lcd_putstr(2, MAX_ROW - 1, buf);
+        lcd_erase_line(INPUT_ROW, start_column, 38);
+        lcd_putstr(INPUT_COLUMN, INPUT_ROW, buf);
     }
 
     // Reached on Enter, EOF with partial input, or a full buffer. Terminate
