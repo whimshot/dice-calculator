@@ -7,6 +7,7 @@
  *     4d6kh3       roll 4d6, keep the highest 3
  *     2d20kl1-1    roll 2d20, keep the lowest 1, subtract 1
  *     d%           percentile die (same as d100)
+ *     c or coin    coin flip (same as d2)
  *     1d8+1d6+2    several terms chained with + and -
  *
  * Only dice that exist in the DieType table are accepted, so "d7" is an
@@ -115,6 +116,8 @@ static const char *p; // parse cursor: points at the next unread character
 static int ok;        // starts at 1; any function sets it to 0 on a parse error
 static char *out;     // write cursor into the detail buffer
 static size_t out_left; // bytes still free in the detail buffer
+static char *gen;       // write individual digits for an int as string
+static size_t gen_left; // bytes still free in the generated buffer
 
 /*
     ------------------------------------------------------------------------
@@ -138,6 +141,7 @@ void to_uppercase(char *str)
 
 /* Tells the compiler this works like printf so it can check format strings. */
 static void emit(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
+static void gmit(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 #include <stdarg.h>
 
 /*
@@ -165,6 +169,34 @@ static void emit(const char *fmt, ...)
     // Advance the write cursor so the next emit() appends after this one.
     out += n;
     out_left -= n;
+}
+
+/*
+ * printf-style append to the generated buffer. Silently truncates when the
+ * buffer is full, so a long expression can never overflow it.  For sides
+ * less than 11 this gives us an n digit integer of base sides.
+ */
+static void gmit(const char *fmt, ...)
+{
+    // No room left (we always keep 1 byte for the '\0'), nothing to do.
+    if (gen_left <= 1)
+        return;
+
+    va_list bp;
+    va_start(bp, fmt);
+    // vsnprintf returns how many characters it WANTED to write, which can
+    // be more than what actually fit.
+    int n = vsnprintf(gen, gen_left, fmt, bp);
+    va_end(bp);
+
+    if (n < 0) // encoding error, ignore
+        return;
+    if ((size_t)n >= gen_left) // output was cut short, clamp to what fit
+        n = (int)gen_left - 1;
+
+    // Advance the write cursor so the next gmit() appends after this one.
+    gen += n;
+    gen_left -= n;
 }
 
 /* ------------------------------------------------------------------------
@@ -259,7 +291,7 @@ static int cmp_int(const void *a, const void *b)
  * Grammar: term
  * ------------------------------------------------------------------------ */
 
- /*
+/*
  * If the text at the cursor is exactly 'word' (case-insensitive), consume
  * it and return 1. Otherwise leave the cursor alone and return 0.
  * 'word' must be lower case.
@@ -325,6 +357,7 @@ static int term(void)
             return 0;
         }
         emit("%d", count);
+        gmit("%d", count);
         return count;
     }
 
@@ -334,7 +367,7 @@ static int term(void)
         ok = 0;
         return 0;
     }
-    
+
     // Roll every die. 'rolls' keeps the original order (for display);
     // 'sorted' is a copy we can sort for keep-highest / keep-lowest.
     int rolls[MAX_DICE], sorted[MAX_DICE];
@@ -345,9 +378,15 @@ static int term(void)
         if (i)
             emit(",");
         if (type == COIN)
+        {
             emit("%c", rolls[i] ? 'H' : 'T'); // 1 = heads, 0 = tails
+            gmit("%d", rolls[i]);
+        }
         else
+        {
             emit("%d", rolls[i]);
+            gmit("%d", rolls[i] - 1);
+        }
     }
     emit("]");
 
@@ -396,7 +435,10 @@ int roll(const char *expr, RollResult *res)
     out = res->detail;
     out_left = DETAIL_LEN;
     res->detail[0] = '\0';
-    strcpy(res->rollstring, expr);
+    gen = res->generated;
+    gen_left = sizeof(res->generated);
+    res->generated[0] = '\0';
+    snprintf(res->rollstring, sizeof res->rollstring, "%s", expr);;
 
     // The first term, then any number of "+ term" / "- term" after it.
     // Evaluation is strictly left to right, which is all + and - need.
