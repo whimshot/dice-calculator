@@ -201,7 +201,7 @@ Add an entry to the `DieType` enum (before `DIE_COUNT`) and to both the `die_sid
 - Exploding dice (`!`), with a depth cap
 - Rerolls (`r`) and success counting (`>`)
 - Multiplication and parentheses via an extra `factor` level in the grammar
-- ~~Aliases like `coin` or `c` for `d2`~~
+- ~~Aliases like *coin* or *c* for *d2*~~
 - Use individual rolls to generate an integer of the form
   $(d_k \ldots d_3 d_2 d_1)_n$ where $n$ = die sides. $3\text{d}6$ would
   generate a 3 digit integer of base 6.
