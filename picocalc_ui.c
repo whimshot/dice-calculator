@@ -28,6 +28,8 @@ uint16_t white = RGB(224, 224, 224);
 uint16_t mustard = RGB(225, 173, 1);
 uint16_t spring_bouquet = RGB(109, 206, 135);
 uint16_t dusty_red = RGB(238, 75, 43);
+uint16_t muted_bright_blue = RGB(80, 150, 235);
+
 
 const char *responses[] = {"Say What!?!", "NOPE!", "Are you kidding?!",
                            "Touch Grass!", "Um, No?"};
@@ -104,14 +106,16 @@ void setup_split_screen(void)
 
     // 2. Draw static header (row 0) and footer (MAX_ROW)
     char topbar[64];
-    snprintf(topbar, sizeof(topbar), "%39s", "Simple Dice Roll Calculator");
+    snprintf(topbar, sizeof(topbar), "%39s", PICO_PROGRAM_NAME);
     lcd_set_underscore(true);
     lcd_set_bold(true);
     lcd_putstr(0, 0, topbar);
     lcd_set_underscore(false);
     char bottombar[40];
-    snprintf(bottombar, sizeof(bottombar), "%-39s", "> ");
-    lcd_putstr(0, 31, bottombar);
+    snprintf(bottombar, sizeof(bottombar), "%s", "> ");
+    lcd_set_foreground(muted_bright_blue);
+    lcd_putstr(0, MAX_ROW - 1, bottombar);
+    lcd_set_foreground(white);
     lcd_set_bold(false);
 }
 
@@ -131,7 +135,9 @@ int main()
     {
         memset(rollstring, 0, sizeof(rollstring));
 
-        lcd_erase_line(MAX_ROW, 1, 39);
+        lcd_erase_line(MAX_ROW - 1, 1, 39);
+        lcd_erase_line(MAX_ROW - 1, 3, 39);
+
         if (read_line(rollstring, sizeof(rollstring)))
         {
             if (strcmp(rollstring, "bootsel") == 0 ||
@@ -154,7 +160,7 @@ int main()
                     Clear out the command line before taking
                     the screenshot.
                 */
-                lcd_erase_line(MAX_ROW, 1, 39);
+                lcd_erase_line(MAX_ROW - 1, 1, 39);
                 char *saved;
                 lcd_screenshot(PICO_PROGRAM_NAME, saved, sizeof(saved));
                 continue;
@@ -226,7 +232,7 @@ int main()
                 lcd_scroll_up();
                 lcd_set_foreground(white);
                 memset(rollstring, 0, sizeof(rollstring));
-                lcd_erase_line(MAX_ROW, 1, 39);
+                lcd_erase_line(MAX_ROW - 1 , 1, 39);
             }
             else
             {
@@ -243,7 +249,7 @@ int main()
                 lcd_scroll_up();
                 lcd_set_foreground(white);
             }
-            lcd_erase_line(MAX_ROW, 1, 39);
+            lcd_erase_line(MAX_ROW - 1, 1, 39);
         }
     }
 }
