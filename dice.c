@@ -96,9 +96,9 @@ const int die_sides[DIE_COUNT] = {[COIN] = 2, [D4] = 4,   [D6] = 6,
  * so the whole table can live in flash instead of using precious RAM.
  */
 const char *const die_names[DIE_COUNT] = {
-    [COIN] = "COIN", [D4] = "D4",   [D6] = "D6",
-    [D8] = "D8",     [D10] = "D10", [D12] = "D12",
-    [D16] = "D16",   [D20] = "D20", [D100] = "D100"};
+    [COIN] = "coin", [D4] = "d4",   [D6] = "d6",
+    [D8] = "d8",     [D10] = "d10", [D12] = "d12",
+    [D16] = "d16",   [D20] = "d20", [D100] = "d100"};
 
 char digits[16] = {'0', '1', '2', '3', '4', '5', '6', '7',
                    '8', '9', 'A', 'B', 'C', 'D', 'E', 'F'};
