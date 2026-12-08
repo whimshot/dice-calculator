@@ -23,7 +23,7 @@ if (EXISTS ${picoVscode})
     include(${picoVscode})
 endif()
 # ====================================================================================
-set(PICO_BOARD adafruit_macropad_rp2040 CACHE STRING "Board type")
+set(PICO_BOARD pimoroni_pico_plus2_w_rp2350 CACHE STRING "Board type")
 
 set(TARGET_DEVICE PicoCalc CACHE STRING "Targeted Device (PicoCalc | MacroPad)")
 
