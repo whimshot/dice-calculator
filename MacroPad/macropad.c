@@ -68,20 +68,48 @@ int old_die;
     Color setup for the neopixels in the keys
 */
 
-static inline uint32_t urgb_u32(uint8_t r, uint8_t g, uint8_t b)
-{
-    return ((uint32_t)(g) << 24) | ((uint32_t)(r) << 16) | ((uint32_t)(b) << 8);
-}
+// Same packing as urgb_u32(), but usable in static initializers
+#define URGB(r, g, b)                                                          \
+    (((uint32_t)(g) << 24) | ((uint32_t)(r) << 16) | ((uint32_t)(b) << 8))
 
-/*
-    Set up some standard keypress light colors
-*/
+#define OFF URGB(0, 0, 0)
+#define WHITE URGB(8, 8, 8)
+#define RED URGB(32, 0, 0)
+#define GREEN URGB(0, 32, 0)
+#define BLUE URGB(0, 0, 32)
+#define YELLOW URGB(32, 24, 0)
+#define ORANGE URGB(32, 8, 0)
+#define CYAN URGB(0, 24, 32)
+#define PURPLE URGB(16, 0, 32)
+#define MAGENTA URGB(32, 0, 16)
 
-#define WHITE urgb_u32(8, 8, 8)
-#define OFF urgb_u32(0, 0, 0)
-#define RED urgb_u32(32, 0, 0)
-#define GREEN urgb_u32(0, 32, 0)
-#define BLUE urgb_u32(0, 0, 32)
+#define BRIGHT_WHITE URGB(48, 48, 48)
+#define BRIGHT_RED URGB(722, 0, 0)
+#define BRIGHT_GREEN URGB(0, 72, 0)
+#define BRIGHT_BLUE URGB(0, 0, 72)
+#define BRIGHT_YELLOW URGB(72, 64, 0)
+#define BRIGHT_ORANGE URGB(72, 48, 0)
+#define BRIGHT_CYAN URGB(0, 64, 72)
+#define BRIGHT_PURPLE URGB(56, 0, 72)
+#define BRIGHT_MAGENTA URGB(72, 0, 56)
+
+// Color shown while a key is held. Brighter than the idle colors so it
+// stands out whatever color the key normally is.
+#define PRESSED_COLOR URGB(48, 48, 48)
+
+// Idle color for each key, in the same order as keys[] above.
+static const uint32_t key_colors[NUM_PIXELS] = {
+    CYAN,    WHITE, CYAN,    // keys 1 2 3
+    WHITE,   WHITE, WHITE,   // keys 4 5 6
+    GREEN,   WHITE, GREEN,   // keys 7 8 9
+    MAGENTA, WHITE, PURPLE}; // keys + 0 -
+
+// Idle color for each key, in the same order as keys[] above.
+static const uint32_t key_pressed_colors[NUM_PIXELS] = {
+    BRIGHT_CYAN,    BRIGHT_WHITE, BRIGHT_CYAN,    // keys 1 2 3
+    BRIGHT_WHITE,   BRIGHT_WHITE, BRIGHT_WHITE,   // keys 4 5 6
+    BRIGHT_GREEN,   BRIGHT_WHITE, BRIGHT_GREEN,   // keys 7 8 9
+    BRIGHT_MAGENTA, BRIGHT_WHITE, BRIGHT_PURPLE}; // keys + 0 -
 
 const char keys[NUM_PIXELS] = {'1', '2', '3', '4', '5', '6',
                                '7', '8', '9', '+', '0', '-'};
@@ -397,7 +425,7 @@ static void draw_screen(const bool key_down[12], int32_t rolls, int32_t die,
 static void light_up_keys(PIO pio, uint sm, const bool key_down[12])
 {
     for (int i = 0; i < NUM_PIXELS; i++)
-        put_pixel(pio, sm, key_down[i] ? GREEN : WHITE);
+        put_pixel(pio, sm, key_down[i] ? key_pressed_colors[i] : key_colors[i]);
 }
 
 static void wait_for_encoder_click(void)
@@ -460,10 +488,10 @@ int main(void)
     // because we have not sent this empty buffer.
     u8g2_ClearBuffer(&u8g2);
 
-    // Light up the keys
+    // Light up the keys in their own colors
     for (int i = 0; i < NUM_PIXELS; i++)
     {
-        put_pixel(pio, sm, WHITE);
+        put_pixel(pio, sm, key_colors[i]);
     }
 
     // ---- Input pin setup -------------------------------------------------
