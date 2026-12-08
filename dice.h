@@ -17,11 +17,14 @@ extern "C"
 {
 #endif
 
+#define MAX_DICE 16   /* most dice allowed in one term */
+#define DETAIL_LEN 256 /* size of the breakdown buffer, including the '\0' */
+
     /*
         Every die we support. The enum value is an index into the die_sides and
         die_names tables in dice.c, so keep all three in sync. DIE_COUNT is not
-       a die: it is always last and is simply how many dice there are.
-     */
+        a die: it is always last and is simply how many dice there are.
+        */
     typedef enum
     {
         COIN,
@@ -38,9 +41,6 @@ extern "C"
 
     extern const int die_sides[DIE_COUNT];
     extern const char *const die_names[DIE_COUNT];
-
-#define MAX_DICE 100   /* most dice allowed in one term */
-#define DETAIL_LEN 256 /* size of the breakdown buffer, including the '\0' */
 
     /* What roll() hands back to the caller. */
     typedef struct

@@ -18,14 +18,15 @@
  *   4. main(): setup, then a polling loop that redraws only on change
  */
 
-#include <stdarg.h> // va_list, for our printf-style drawing helper
-#include <stdio.h>  // vsnprintf()
+#include "dice.h"
 #include "hardware/pio.h"
 #include "hardware/spi.h"
 #include "hardware/sync.h" // save_and_disable_interrupts(), restore_interrupts()
 #include "pico/stdlib.h"
 #include "u8g2.h"
 #include "ws2812.pio.h"
+#include <stdarg.h> // va_list, for our printf-style drawing helper
+#include <stdio.h>  // vsnprintf()
 
 /* ------------------------------------------------------------------------
  * Pin definitions
@@ -47,15 +48,21 @@
 #define ENC_B_PIN 18u // encoder channel B
 #define ENC_SW_PIN 0u // encoder push switch
 
+// The encoder cycles through positions 0 .. ENC_POSITIONS-1 and wraps around
+// at both ends (0 to 8 here).
+#define ENC_POSITIONS 9
+
 // GPIO numbers for the 12 key switches, in key order (key 1 is index 0).
 // Each switch connects its pin to ground when pressed.
-static const uint KEY_PINS[12] = {
-    1u, 2u, 3u, 4u, 5u, 6u,
-    7u, 8u, 9u, 10u, 11u, 12u};
+static const uint KEY_PINS[12] = {1u, 2u, 3u, 4u,  5u,  6u,
+                                  7u, 8u, 9u, 10u, 11u, 12u};
 
 #define NEOPIXEL_PIN 19
 #define NUM_PIXELS 12
 #define IS_RGBW false
+
+int old_rolls;
+int old_die;
 
 /*
     Color setup for the neopixels in the keys
@@ -63,9 +70,7 @@ static const uint KEY_PINS[12] = {
 
 static inline uint32_t urgb_u32(uint8_t r, uint8_t g, uint8_t b)
 {
-    return ((uint32_t)(g) << 24) |
-           ((uint32_t)(r) << 16) |
-           ((uint32_t)(b) << 8);
+    return ((uint32_t)(g) << 24) | ((uint32_t)(r) << 16) | ((uint32_t)(b) << 8);
 }
 
 /*
@@ -77,6 +82,9 @@ static inline uint32_t urgb_u32(uint8_t r, uint8_t g, uint8_t b)
 #define RED urgb_u32(32, 0, 0)
 #define GREEN urgb_u32(0, 32, 0)
 #define BLUE urgb_u32(0, 0, 32)
+
+const char keys[NUM_PIXELS] = {'1', '2', '3', '4', '5', '6',
+                               '7', '8', '9', '+', '0', '-'};
 
 static inline void put_pixel(PIO pio, uint sm, uint32_t pixel_grb)
 {
@@ -110,11 +118,8 @@ static volatile uint8_t prev_ab = 0;
  *                once), which is almost certainly contact bounce, so we
  *                ignore it
  */
-static const int8_t QUAD_TABLE[16] = {
-    0, -1, 1, 0,
-    1, 0, 0, -1,
-    -1, 0, 0, 1,
-    0, 1, -1, 0};
+static const int8_t QUAD_TABLE[16] = {0, 1, -1, 0,  -1, 0,  0, 1,
+                                      1, 0, 0,  -1, 0,  -1, 1, 0};
 
 /*
  * GPIO interrupt handler, called on every rising or falling edge of A or B.
@@ -136,7 +141,6 @@ static void encoder_irq_callback(uint gpio, uint32_t events)
     uint8_t curr_ab = (a << 1) | b;
     uint8_t idx = (prev_ab << 2) | curr_ab;
     encoder_steps += QUAD_TABLE[idx];
-
     // Remember this state for the next edge.
     prev_ab = curr_ab;
 }
@@ -162,7 +166,8 @@ static u8g2_t u8g2;
  *
  * Returns 1 if we handled the message, 0 if we don't know it.
  */
-uint8_t u8x8_byte_pico_hw_spi(u8x8_t *u8x8, uint8_t msg, uint8_t arg_int, void *arg_ptr)
+uint8_t u8x8_byte_pico_hw_spi(u8x8_t *u8x8, uint8_t msg, uint8_t arg_int,
+                              void *arg_ptr)
 {
     switch (msg)
     {
@@ -208,7 +213,8 @@ uint8_t u8x8_byte_pico_hw_spi(u8x8_t *u8x8, uint8_t msg, uint8_t arg_int, void *
  *
  * Same parameters and return value as the byte callback above.
  */
-uint8_t u8x8_gpio_and_delay_pico(u8x8_t *u8x8, uint8_t msg, uint8_t arg_int, void *arg_ptr)
+uint8_t u8x8_gpio_and_delay_pico(u8x8_t *u8x8, uint8_t msg, uint8_t arg_int,
+                                 void *arg_ptr)
 {
     switch (msg)
     {
@@ -274,7 +280,8 @@ uint8_t u8x8_gpio_and_delay_pico(u8x8_t *u8x8, uint8_t msg, uint8_t arg_int, voi
  * text BASELINE (the bottom of the letters), not the top. Output longer
  * than the 64-byte buffer is truncated, never overflowed.
  */
-void u8g2_printf(u8g2_t *u8g2, u8g2_uint_t x, u8g2_uint_t y, const char *fmt, ...)
+void u8g2_printf(u8g2_t *u8g2, u8g2_uint_t x, u8g2_uint_t y, const char *fmt,
+                 ...)
 {
     char buf[64]; // Adjust size based on max string length
     va_list args;
@@ -285,23 +292,58 @@ void u8g2_printf(u8g2_t *u8g2, u8g2_uint_t x, u8g2_uint_t y, const char *fmt, ..
     u8g2_DrawStr(u8g2, x, y, buf);
 }
 
+/*
+ * Convert the raw quadrature count into a position from 0 to ENC_POSITIONS-1.
+ *
+ * One physical click (detent) is 4 raw steps on a typical 20-detent encoder.
+ * Two details matter for turning it counter-clockwise past zero:
+ *   - Plain "steps / 4" rounds toward zero, which would make the detent
+ *     around 0 seven steps wide. We round down (floor) instead, so every
+ *     detent is exactly 4 steps wide in both directions.
+ *   - C's "%" can return a negative number for negative input, so a
+ *     negative result is shifted up by ENC_POSITIONS to wrap 0 -> 8.
+ */
+
+static int encoder_position(int32_t steps)
+{
+    int32_t detents =
+        (steps >= 0) ? (steps / 4) : -((-steps + 3) / 4); // floor(steps / 4)
+    int32_t pos = detents % ENC_POSITIONS;
+    if (pos < 0)
+        pos += ENC_POSITIONS;
+    return (int)pos;
+}
+
+/*
+ * Move the encoder to position p. encoder_steps counts raw steps (4 per
+ * click), so position p is p * 4. Interrupts are disabled while writing
+ * because the encoder handler also modifies encoder_steps.
+ */
+static void set_encoder_position(int p)
+{
+    uint32_t save = save_and_disable_interrupts();
+    encoder_steps = p * 4;
+    restore_interrupts(save);
+}
+
 // Draw the complete status screen: all 12 keys, the encoder switch, and the
 // encoder count. Called whenever anything changes, so everything is always
 // visible at once.
 //
 // Layout (128x64, 6x10 font):
 //
-//   +-----------------------------------------+
-//   | [1 ] [2 ] [3 ] |  Encoder                |
-//   | [4 ] [5 ] [6 ] |  SW: down               |
-//   | [7 ] [8 ] [9 ] |  Raw:-12                |
-//   | [10] [11] [12] |  Det:-3                 |
-//   +-----------------------------------------+
+//   +---------------------------------+
+//   | [1 ] [2 ] [3 ] |  Encoder       |
+//   | [4 ] [5 ] [6 ] |  SW: down      |
+//   | [7 ] [8 ] [9 ] |  Raw:-12       |
+//   | [10] [11] [12] |  Det:-3        |
+//   +---------------------------------+
 //
 //   left  : 3 columns x 4 rows of key boxes (filled box = pressed)
 //   x=66  : vertical divider
 //   right : encoder title, switch state, raw steps, detents
-static void draw_screen(const bool key_down[12], bool sw_down, int32_t steps)
+static void draw_screen(const bool key_down[12], int32_t rolls, int32_t die,
+                        int result)
 {
     // u8g2 draws into a RAM framebuffer; nothing reaches the display until
     // u8g2_SendBuffer() at the end. Start each frame from a blank buffer.
@@ -309,7 +351,7 @@ static void draw_screen(const bool key_down[12], bool sw_down, int32_t steps)
     u8g2_SetFont(&u8g2, u8g2_font_6x10_tf); // 6 px wide, 10 px tall characters
     u8g2_DrawFrame(&u8g2, 0, 0, 128, 64);   // border around the whole screen
 
-    // ---- Left side: 12 key boxes, 3 columns x 4 rows, numbered 1..12 ------
+    // ---- Left side: Keypad, 12 key boxes, 3 columns x 4 rows ------
     // Keys are numbered across each row, so key 1-3 are the top row.
     for (int i = 0; i < 12; i++)
     {
@@ -317,7 +359,8 @@ static void draw_screen(const bool key_down[12], bool sw_down, int32_t steps)
         int y = 3 + (i / 3) * 15; // 15 px pitch, 13 px tall boxes
         // Center the label in the 18 px box: one digit is 6 px wide
         // (6 px margin each side), two digits are 12 px (3 px each side).
-        int label_x = x + (i + 1 < 10 ? 6 : 3);
+        // int label_x = x + (i + 1 < 10 ? 6 : 3);
+        int label_x = x + 6;
         int label_y = y + 10; // text baseline, near the bottom of the box
 
         if (key_down[i])
@@ -326,58 +369,53 @@ static void draw_screen(const bool key_down[12], bool sw_down, int32_t steps)
             // on a white box would be invisible, so temporarily draw in the
             // background color (0), then switch back (1).
             u8g2_DrawBox(&u8g2, x, y, 18, 13);
-            u8g2_SetDrawColor(&u8g2, 0); // draw the number in the background color
-            u8g2_printf(&u8g2, label_x, label_y, "%d", i + 1);
+            u8g2_SetDrawColor(&u8g2,
+                              0); // draw the number in the background color
+            u8g2_printf(&u8g2, label_x, label_y, "%c", keys[i]);
             u8g2_SetDrawColor(&u8g2, 1);
         }
         else
         {
             // Released: outline only, with a normal number inside.
             u8g2_DrawFrame(&u8g2, x, y, 18, 13);
-            u8g2_printf(&u8g2, label_x, label_y, "%d", i + 1);
+            u8g2_printf(&u8g2, label_x, label_y, "%c", keys[i]);
         }
     }
 
-    // ---- Divider between keys and encoder data -----------------------------
+    // ---- Divider between Keypad and Roll -----------------------------
     u8g2_DrawVLine(&u8g2, 66, 3, 58); // x, y, length
 
-    // ---- Right side: encoder data ------------------------------------------
-    // The right panel starts at x=70 and has room for about 9 characters
-    // (6 px each) before it runs into the border. A raw count with more than
-    // 4 digits would be clipped.
-    u8g2_DrawStr(&u8g2, 70, 12, "Encoder");
+    // ---- Right side: Roll ------------------------------------------
 
-    // Encoder switch state ("down" = held).
-    u8g2_printf(&u8g2, 70, 26, "SW: %s", sw_down ? "down" : "up");
-
-    // Encoder position. One physical click (detent) produces 4 raw steps on
-    // a typical 20-detent encoder, hence the division by 4. (long) casts
-    // match the %ld format regardless of how int32_t is defined.
-    u8g2_printf(&u8g2, 70, 42, "Raw:%ld", (long)steps);
-    u8g2_printf(&u8g2, 70, 56, "Det:%ld", (long)(steps / 4));
+    u8g2_printf(&u8g2, 72, 16, "%ld%s", rolls, die_names[die]);
+    u8g2_printf(&u8g2, 72, 48, "%d", result);
 
     // Push the finished framebuffer to the display over SPI.
     u8g2_SendBuffer(&u8g2);
 }
 
-static void light_up_keys(const bool key_down[12])
+static void light_up_keys(PIO pio, uint sm, const bool key_down[12])
 {
-    PIO pio = pio0;
-    uint sm = 0;
-    uint offset = pio_add_program(pio, &ws2812_program);
-    ws2812_program_init(pio, sm, offset, NEOPIXEL_PIN, 800000, IS_RGBW);
-
     for (int i = 0; i < NUM_PIXELS; i++)
-    {
-        if (key_down[i])
-        {
-            put_pixel(pio, sm, GREEN);
-        }
-        else
-        {
-            put_pixel(pio, sm, WHITE);
-        }
-    }
+        put_pixel(pio, sm, key_down[i] ? GREEN : WHITE);
+}
+
+static void wait_for_encoder_click(void)
+{
+    // If the switch is already held (for example, it was down at power-up),
+    // wait for it to be let go first, so only a fresh click counts.
+    while (!gpio_get(ENC_SW_PIN)) // active low: 0 means pressed
+        sleep_ms(10);
+
+    // Wait for the press...
+    while (gpio_get(ENC_SW_PIN))
+        sleep_ms(10);
+
+    // ...then wait for the release. The short delay afterwards lets any
+    // bounce on release settle before the main loop starts reading the switch.
+    while (!gpio_get(ENC_SW_PIN))
+        sleep_ms(10);
+    sleep_ms(10);
 }
 
 /* ------------------------------------------------------------------------
@@ -402,10 +440,10 @@ int main(void)
     u8g2_Setup_sh1106_128x64_noname_f(
         &u8g2,
         U8G2_R0, // Rotation: U8G2_R0 (normal), U8G2_R2 (180 deg)
-        u8x8_byte_pico_hw_spi,
-        u8x8_gpio_and_delay_pico);
+        u8x8_byte_pico_hw_spi, u8x8_gpio_and_delay_pico);
 
-    u8g2_InitDisplay(&u8g2);     // Runs init sequence (display starts in sleep mode)
+    u8g2_InitDisplay(
+        &u8g2); // Runs init sequence (display starts in sleep mode)
     u8g2_SetPowerSave(&u8g2, 0); // Wakes up display
 
     // Draw test screen (splash). Drawing happens in the RAM buffer;
@@ -413,9 +451,9 @@ int main(void)
     u8g2_ClearBuffer(&u8g2);
     u8g2_DrawFrame(&u8g2, 0, 0, 128, 64);
     u8g2_SetFont(&u8g2, u8g2_font_ncenB08_tr);
-    u8g2_DrawStr(&u8g2, 12, 24, "MacroPad RP2040");
+    u8g2_DrawStr(&u8g2, 12, 16, "Dice Roller");
     u8g2_SetFont(&u8g2, u8g2_font_6x10_tf);
-    u8g2_DrawStr(&u8g2, 12, 44, "U8g2 + Pico SDK OK");
+    u8g2_DrawStr(&u8g2, 12, 48, "Press the Encoder");
     u8g2_SendBuffer(&u8g2);
 
     // Blank the buffer for later. The splash stays visible on the display
@@ -462,26 +500,39 @@ int main(void)
     // Interrupt on both edges of A and of B. The SDK has one shared
     // callback per core, so we register it with the first call (pin A) and
     // the second call (pin B) simply enables the same callback for that pin.
-    gpio_set_irq_enabled_with_callback(
-        ENC_A_PIN,
-        GPIO_IRQ_EDGE_RISE | GPIO_IRQ_EDGE_FALL,
-        true,
-        &encoder_irq_callback);
-    gpio_set_irq_enabled(ENC_B_PIN, GPIO_IRQ_EDGE_RISE | GPIO_IRQ_EDGE_FALL, true);
+    gpio_set_irq_enabled_with_callback(ENC_A_PIN,
+                                       GPIO_IRQ_EDGE_RISE | GPIO_IRQ_EDGE_FALL,
+                                       true, &encoder_irq_callback);
+    gpio_set_irq_enabled(ENC_B_PIN, GPIO_IRQ_EDGE_RISE | GPIO_IRQ_EDGE_FALL,
+                         true);
 
     // ---- Main loop state -------------------------------------------------
     // The main loop keeps its own copy of everything shown on screen, so it
     // can tell when something changed.
     bool key_down[12] = {false}; // debounced state of each key (true = held)
     bool sw_down = false;        // debounced state of the encoder switch
-    int32_t steps = 0;           // last encoder count we drew
-    bool dirty = true;           // true = screen needs redrawing; start true to draw once at startup
+    int pos = 0;                 // last encoder position (0-8) we drew
+    bool dirty = true; // true = screen needs redrawing; start true to draw once
+                       // at startup
 
-    // Let the splash screen show for a moment before the status screen replaces it
-    sleep_ms(1000);
+    // Let the splash screen show for a moment before the status screen replaces
+    // it
+
+    wait_for_encoder_click();
+
+    encoder_steps = 0;
+    bool rolls_selected = false;
+
+    char rollstring[64];
+    int result = 0;
+    int rolls = 1;
+    int die = 0;
+    old_rolls = rolls;
+    old_die = die;
 
     while (true)
     {
+        RollResult r;
         // ---- Keys ---------------------------------------------------------
         // Poll 12 keys with simple debounce. Mechanical switches bounce for
         // a few ms when pressed or released. So when a key's state differs
@@ -508,13 +559,43 @@ int main(void)
         bool sw = !gpio_get(ENC_SW_PIN);
         if (sw != sw_down)
         {
+            // Wait for the press...
+            while (gpio_get(ENC_SW_PIN))
+                sleep_ms(10);
+
+            // ...then wait for the release. The short delay afterwards lets any
+            // bounce on release settle before the main loop starts reading the
+            // switch.
+            while (!gpio_get(ENC_SW_PIN))
+                sleep_ms(10);
             sleep_ms(10);
-            sw = !gpio_get(ENC_SW_PIN);
-            if (sw != sw_down)
+
+            dirty = true;
+            if (!rolls_selected)
             {
-                sw_down = sw;
-                dirty = true;
+                // Rolls are chosen. Now pick the die, starting the encoder
+                // on the current die so it doesn't jump.
+                rolls_selected = true;
+                set_encoder_position(die);
             }
+            else
+            {
+                snprintf(rollstring, sizeof(rollstring), "%d%s", rolls,
+                         die_names[die]);
+                roll(rollstring, &r);
+                result = r.total;
+                old_die = die;
+                old_rolls = rolls;
+
+                // Back to choosing rolls. Park the encoder on the current
+                // rolls (rolls = position + 1) so both values are kept.
+                rolls_selected = false;
+                set_encoder_position(rolls - 1);
+            }
+
+            // Keep pos in step with the encoder, so the rotation code below
+            // doesn't treat this jump as a turn and overwrite rolls or die.
+            pos = rolls_selected ? die : rolls - 1;
         }
 
         // ---- Encoder rotation --------------------------------------------
@@ -526,10 +607,17 @@ int main(void)
         int32_t now = encoder_steps;
         restore_interrupts(save);
 
-        if (now != steps)
+        // Only redraw when the position (one click) changes, not on every
+        // raw step.
+        int new_pos = encoder_position(now);
+        if (new_pos != pos)
         {
-            steps = now;
+            pos = new_pos;
             dirty = true;
+            if (!rolls_selected)
+                rolls = pos + 1;
+            if (rolls_selected)
+                die = pos;
         }
 
         // ---- Redraw -------------------------------------------------------
@@ -538,8 +626,8 @@ int main(void)
         // unchanged frames keeps the loop responsive.
         if (dirty)
         {
-            draw_screen(key_down, sw_down, steps);
-            light_up_keys(key_down);
+            draw_screen(key_down, rolls, die, result);
+            light_up_keys(pio, sm, key_down);
             dirty = false;
         }
 
