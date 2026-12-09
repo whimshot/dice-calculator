@@ -102,7 +102,7 @@ static const uint32_t key_colors[NUM_PIXELS] = {
     CYAN,    WHITE, CYAN,    // keys 1 2 3
     WHITE,   WHITE, WHITE,   // keys 4 5 6
     GREEN,   WHITE, GREEN,   // keys 7 8 9
-    MAGENTA, WHITE, PURPLE}; // keys + 0 -
+    PURPLE, WHITE, PURPLE}; // keys + 0 -
 
 // Idle color for each key, in the same order as keys[] above.
 static const uint32_t key_pressed_colors[NUM_PIXELS] = {
