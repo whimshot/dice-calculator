@@ -18,15 +18,16 @@
  *   4. main(): setup, then a polling loop that redraws only on change
  */
 
-#include "dice.h"
+#include <stdarg.h> // va_list, for our printf-style drawing helper
+#include <stdio.h>  // vsnprintf()
+#include <string.h> // strlen()
 #include "hardware/pio.h"
 #include "hardware/spi.h"
 #include "hardware/sync.h" // save_and_disable_interrupts(), restore_interrupts()
 #include "pico/stdlib.h"
 #include "u8g2.h"
 #include "ws2812.pio.h"
-#include <stdarg.h> // va_list, for our printf-style drawing helper
-#include <stdio.h>  // vsnprintf()
+#include "dice.h"
 
 /* ------------------------------------------------------------------------
  * Pin definitions
@@ -49,8 +50,8 @@
 #define ENC_SW_PIN 0u // encoder push switch
 
 // The encoder cycles through positions 0 .. ENC_POSITIONS-1 and wraps around
-// at both ends (0 to 8 here).
-#define ENC_POSITIONS 9
+// at both ends (0 to 19 here).
+#define ENC_POSITIONS 20
 
 // GPIO numbers for the 12 key switches, in key order (key 1 is index 0).
 // Each switch connects its pin to ground when pressed.
@@ -61,7 +62,7 @@ static const uint KEY_PINS[12] = {1u, 2u, 3u, 4u,  5u,  6u,
 #define NUM_PIXELS 12
 #define IS_RGBW false
 
-int old_rolls;
+int old_roll_count;
 int old_die;
 
 /*
@@ -74,45 +75,52 @@ int old_die;
 
 #define OFF URGB(0, 0, 0)
 #define WHITE URGB(8, 8, 8)
-#define RED URGB(32, 0, 0)
-#define GREEN URGB(0, 32, 0)
-#define BLUE URGB(0, 0, 32)
-#define YELLOW URGB(32, 24, 0)
-#define ORANGE URGB(32, 8, 0)
-#define CYAN URGB(0, 24, 32)
-#define PURPLE URGB(16, 0, 32)
-#define MAGENTA URGB(32, 0, 16)
-
 #define BRIGHT_WHITE URGB(48, 48, 48)
-#define BRIGHT_RED URGB(722, 0, 0)
+
+// Idle colors: 12 hues spaced around the color wheel
+#define RED URGB(32, 0, 0)
+#define ORANGE URGB(32, 8, 0)
+#define YELLOW URGB(32, 24, 0)
+#define LIME URGB(16, 32, 0)
+#define GREEN URGB(0, 32, 0)
+#define MINT URGB(0, 32, 16)
+#define CYAN URGB(0, 24, 32)
+#define AZURE URGB(0, 10, 32)
+#define BLUE URGB(0, 0, 32)
+#define PURPLE URGB(16, 0, 32)
+#define MAGENTA URGB(32, 0, 32)
+#define PINK URGB(32, 0, 16)
+
+// Pressed colors: same hues, 2.25x brighter
+#define BRIGHT_RED URGB(72, 0, 0)
+#define BRIGHT_ORANGE URGB(72, 18, 0)
+#define BRIGHT_YELLOW URGB(72, 54, 0)
+#define BRIGHT_LIME URGB(36, 72, 0)
 #define BRIGHT_GREEN URGB(0, 72, 0)
+#define BRIGHT_MINT URGB(0, 72, 36)
+#define BRIGHT_CYAN URGB(0, 54, 72)
+#define BRIGHT_AZURE URGB(0, 22, 72)
 #define BRIGHT_BLUE URGB(0, 0, 72)
-#define BRIGHT_YELLOW URGB(72, 64, 0)
-#define BRIGHT_ORANGE URGB(72, 48, 0)
-#define BRIGHT_CYAN URGB(0, 64, 72)
-#define BRIGHT_PURPLE URGB(56, 0, 72)
-#define BRIGHT_MAGENTA URGB(72, 0, 56)
+#define BRIGHT_PURPLE URGB(36, 0, 72)
+#define BRIGHT_MAGENTA URGB(72, 0, 72)
+#define BRIGHT_PINK URGB(72, 0, 36)
 
-// Color shown while a key is held. Brighter than the idle colors so it
-// stands out whatever color the key normally is.
-#define PRESSED_COLOR URGB(48, 48, 48)
-
-// Idle color for each key, in the same order as keys[] above.
 static const uint32_t key_colors[NUM_PIXELS] = {
-    CYAN,    WHITE, CYAN,    // keys 1 2 3
-    WHITE,   WHITE, WHITE,   // keys 4 5 6
-    GREEN,   WHITE, GREEN,   // keys 7 8 9
-    PURPLE, WHITE, PURPLE}; // keys + 0 -
+    RED,    CYAN,   PURPLE, // keys 1 2 3
+    LIME,   PINK,   GREEN,  // keys 4 5 6
+    BLUE,   YELLOW, AZURE,  // keys 7 8 9
+    ORANGE, MINT,   MAGENTA // keys + 0 -
+};
 
-// Idle color for each key, in the same order as keys[] above.
-static const uint32_t key_pressed_colors[NUM_PIXELS] = {
-    BRIGHT_CYAN,    BRIGHT_WHITE, BRIGHT_CYAN,    // keys 1 2 3
-    BRIGHT_WHITE,   BRIGHT_WHITE, BRIGHT_WHITE,   // keys 4 5 6
-    BRIGHT_GREEN,   BRIGHT_WHITE, BRIGHT_GREEN,   // keys 7 8 9
-    BRIGHT_MAGENTA, BRIGHT_WHITE, BRIGHT_PURPLE}; // keys + 0 -
+static const uint32_t key_bright_colors[NUM_PIXELS] = {
+    BRIGHT_RED,    BRIGHT_CYAN,   BRIGHT_PURPLE, // keys 1 2 3
+    BRIGHT_LIME,   BRIGHT_PINK,   BRIGHT_GREEN,  // keys 4 5 6
+    BRIGHT_BLUE,   BRIGHT_YELLOW, BRIGHT_AZURE,  // keys 7 8 9
+    BRIGHT_ORANGE, BRIGHT_MINT,   BRIGHT_MAGENTA // keys + 0 -
+};
 
-const char keys[NUM_PIXELS] = {'1', '2', '3', '4', '5', '6',
-                               '7', '8', '9', '+', '0', '-'};
+const char *keys[NUM_PIXELS] = {"C", "4", "6", "8", "10", "12",
+                               "16", "20", "%", "+", "R", "-"};
 
 static inline void put_pixel(PIO pio, uint sm, uint32_t pixel_grb)
 {
@@ -364,7 +372,7 @@ static void set_encoder_position(int p)
 //   | [1 ] [2 ] [3 ] |  Encoder       |
 //   | [4 ] [5 ] [6 ] |  SW: down      |
 //   | [7 ] [8 ] [9 ] |  Raw:-12       |
-//   | [10] [11] [12] |  Det:-3        |
+//   | [+ ] [0 ] [- ] |  Det:-3        |
 //   +---------------------------------+
 //
 //   left  : 3 columns x 4 rows of key boxes (filled box = pressed)
@@ -388,7 +396,7 @@ static void draw_screen(const bool key_down[12], int32_t rolls, int32_t die,
         // Center the label in the 18 px box: one digit is 6 px wide
         // (6 px margin each side), two digits are 12 px (3 px each side).
         // int label_x = x + (i + 1 < 10 ? 6 : 3);
-        int label_x = x + 6;
+        int label_x = x + (6 / strlen(keys[i]));
         int label_y = y + 10; // text baseline, near the bottom of the box
 
         if (key_down[i])
@@ -399,23 +407,23 @@ static void draw_screen(const bool key_down[12], int32_t rolls, int32_t die,
             u8g2_DrawBox(&u8g2, x, y, 18, 13);
             u8g2_SetDrawColor(&u8g2,
                               0); // draw the number in the background color
-            u8g2_printf(&u8g2, label_x, label_y, "%c", keys[i]);
+            u8g2_printf(&u8g2, label_x, label_y, "%s", keys[i]);
             u8g2_SetDrawColor(&u8g2, 1);
         }
         else
         {
             // Released: outline only, with a normal number inside.
             u8g2_DrawFrame(&u8g2, x, y, 18, 13);
-            u8g2_printf(&u8g2, label_x, label_y, "%c", keys[i]);
+            u8g2_printf(&u8g2, label_x, label_y, "%s", keys[i]);
         }
     }
 
-    // ---- Divider between Keypad and Roll -----------------------------
+    /* ---- Divider between Keypad and Roll ---- */
     u8g2_DrawVLine(&u8g2, 66, 3, 58); // x, y, length
 
-    // ---- Right side: Roll ------------------------------------------
-
+    /* ---- Right side: Roll ---- */
     u8g2_printf(&u8g2, 72, 16, "%ld%s", rolls, die_names[die]);
+
     u8g2_printf(&u8g2, 72, 48, "%d", result);
 
     // Push the finished framebuffer to the display over SPI.
@@ -425,7 +433,7 @@ static void draw_screen(const bool key_down[12], int32_t rolls, int32_t die,
 static void light_up_keys(PIO pio, uint sm, const bool key_down[12])
 {
     for (int i = 0; i < NUM_PIXELS; i++)
-        put_pixel(pio, sm, key_down[i] ? key_pressed_colors[i] : key_colors[i]);
+        put_pixel(pio, sm, key_down[i] ? key_bright_colors[i] : key_colors[i]);
 }
 
 static void wait_for_encoder_click(void)
@@ -546,21 +554,26 @@ int main(void)
     // Let the splash screen show for a moment before the status screen replaces
     // it
 
-    wait_for_encoder_click();
+    // wait_for_encoder_click();
+
+    sleep_ms(1500);
 
     encoder_steps = 0;
-    bool rolls_selected = false;
+    bool roll_count_selected = false;
 
     char rollstring[64];
     int result = 0;
-    int rolls = 1;
+    int roll_count = 1;
     int die = 0;
-    old_rolls = rolls;
+    old_roll_count = roll_count;
     old_die = die;
 
     while (true)
     {
         RollResult r;
+        snprintf(rollstring, sizeof(rollstring), "%d%s", roll_count,
+                 die_names[die]);
+
         // ---- Keys ---------------------------------------------------------
         // Poll 12 keys with simple debounce. Mechanical switches bounce for
         // a few ms when pressed or released. So when a key's state differs
@@ -577,6 +590,10 @@ int main(void)
                 if (down != key_down[i])
                 {
                     key_down[i] = down;
+                    if (i < DIE_COUNT)
+                    {
+                        die = i;
+                    }
                     dirty = true;
                 }
             }
@@ -599,31 +616,6 @@ int main(void)
             sleep_ms(10);
 
             dirty = true;
-            if (!rolls_selected)
-            {
-                // Rolls are chosen. Now pick the die, starting the encoder
-                // on the current die so it doesn't jump.
-                rolls_selected = true;
-                set_encoder_position(die);
-            }
-            else
-            {
-                snprintf(rollstring, sizeof(rollstring), "%d%s", rolls,
-                         die_names[die]);
-                roll(rollstring, &r);
-                result = r.total;
-                old_die = die;
-                old_rolls = rolls;
-
-                // Back to choosing rolls. Park the encoder on the current
-                // rolls (rolls = position + 1) so both values are kept.
-                rolls_selected = false;
-                set_encoder_position(rolls - 1);
-            }
-
-            // Keep pos in step with the encoder, so the rotation code below
-            // doesn't treat this jump as a turn and overwrite rolls or die.
-            pos = rolls_selected ? die : rolls - 1;
         }
 
         // ---- Encoder rotation --------------------------------------------
@@ -642,10 +634,9 @@ int main(void)
         {
             pos = new_pos;
             dirty = true;
-            if (!rolls_selected)
-                rolls = pos + 1;
-            if (rolls_selected)
-                die = pos;
+            roll_count = pos + 1;
+            snprintf(rollstring, sizeof(rollstring), "%d%s", roll_count,
+                     die_names[die]);
         }
 
         // ---- Redraw -------------------------------------------------------
@@ -654,7 +645,12 @@ int main(void)
         // unchanged frames keeps the loop responsive.
         if (dirty)
         {
-            draw_screen(key_down, rolls, die, result);
+            if (key_down[10])
+            {
+                roll(rollstring, &r);
+                result = r.total;
+            }
+            draw_screen(key_down, roll_count, die, result);
             light_up_keys(pio, sm, key_down);
             dirty = false;
         }
