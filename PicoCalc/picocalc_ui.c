@@ -102,17 +102,14 @@ void setup_split_screen(void)
     uint16_t bottom_pixels = 3 * GLYPH_HEIGHT;
     lcd_set_foreground(white);
     lcd_solid_rectangle(white, 0, 290, 319, 1);
+    lcd_solid_rectangle(white, 0, 16, 319, 1);
     lcd_define_scrolling(top_pixels, bottom_pixels);
 
     // 2. Draw static header (row 0) and footer (MAX_ROW)
-    char topbar_temp[64];
-    snprintf(topbar_temp, sizeof(topbar_temp), "%s v%s", PICO_PROGRAM_NAME, PICO_PROGRAM_VERSION_STRING);
     char topbar[64];
-    snprintf(topbar, sizeof(topbar), "%39s", topbar_temp);
-    lcd_set_underscore(true);
+    snprintf(topbar, sizeof(topbar), "%s (v%s)", PICO_PROGRAM_NAME, PICO_PROGRAM_VERSION_STRING);
     lcd_set_bold(true);
     lcd_putstr(0, 0, topbar);
-    lcd_set_underscore(false);
     char bottombar[40];
     snprintf(bottombar, sizeof(bottombar), "%s", "> ");
     lcd_set_foreground(muted_bright_blue);
