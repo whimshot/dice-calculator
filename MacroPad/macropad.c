@@ -52,7 +52,7 @@
 
 // The encoder cycles through positions 0 .. ENC_POSITIONS-1 and wraps around
 // at both ends (0 to 19 here).
-#define ENC_POSITIONS 20
+#define ENC_POSITIONS MAX_DICE
 
 // GPIO numbers for the 12 key switches, in key order (key 1 is index 0).
 // Each switch connects its pin to ground when pressed.
@@ -425,7 +425,7 @@ static void draw_screen(const bool key_down[12], int32_t rolls, int32_t die,
     /* ---- Right side: Roll ---- */
     u8g2_printf(&u8g2, 72, 16, "%ld%s", rolls, die_names[die]);
 
-    u8g2_printf(&u8g2, 72, 48, "%d", result);
+    u8g2_printf(&u8g2, 72, 60, "Sum: %d", result);
 
     // Push the finished framebuffer to the display over SPI.
     u8g2_SendBuffer(&u8g2);
