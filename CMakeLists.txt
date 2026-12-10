@@ -141,7 +141,7 @@ add_library(fatfs STATIC
 target_include_directories(fatfs PUBLIC ${FATFS_DIR})
 
 pico_set_program_name(DiceCalc "DiceCalc")
-pico_set_program_version(DiceCalc "1.0.12")
+pico_set_program_version(DiceCalc "1.0.13")
 
 # Generate PIO header
 pico_generate_pio_header(${PROJECT_NAME} ${CMAKE_CURRENT_LIST_DIR}/external/picocalc-text-starter/drivers/audio.pio)
