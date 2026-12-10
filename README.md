@@ -14,7 +14,7 @@ written in C for the [ClockworkPi](https://www.clockworkpi.com/)
 
 It returns both the total and a readable breakdown of every die rolled.
 
-## Supported notation
+## 1. Supported notation
 
 | Syntax       | Meaning                                              |
 |--------------|------------------------------------------------------|
@@ -31,7 +31,7 @@ It returns both the total and a readable breakdown of every die rolled.
 
 Whitespace is ignored. The `d` and `k` can be upper or lower case, but the `h` / `l` after `k` must be lowercase.
 
-### Supported dice
+### 1.1. Supported dice
 
 Only dice defined in the `DieType` table are accepted:
 
@@ -48,13 +48,13 @@ Only dice defined in the `DieType` table are accepted:
 
 Anything else (`d7`, `d30`, ...) is a parse error, not a surprise result. A coin flip is `d2`, shown as `COIN[1]` or `COIN[2]`.
 
-### Limits
+### 1.2. Limits
 
 - Up to **100 dice** per term (`MAX_DICE`).
 - Numbers above 100000 are rejected.
 - The breakdown string is capped at 128 bytes (`DETAIL_LEN`) and is silently truncated if an expression is longer. The total is unaffected.
 
-## Usage
+## 2. Usage
 
 ```c
 RollResult r;
@@ -73,7 +73,7 @@ typedef struct {
 } RollResult;
 ```
 
-## Building
+## 3. Building
 
 The code depends on `pico_stdlib` and `pico_rand`. A minimal `CMakeLists.txt`:
 
@@ -107,11 +107,11 @@ make
 
 Copy the resulting `dice.uf2` to the board while it is in BOOTSEL mode, and open the USB serial port to see the output.
 
-## How it works
+## 4. How it works
 
 The parser is a small recursive-descent parser. Each grammar rule below maps to one function: `expression` is `roll()`, `term` is `term()`, and `number` is `number()`.
 
-### Grammar
+### 4.1. Grammar
 
 EBNF notation: `[ ]` optional, `{ }` zero or more, `|` alternative.
 
@@ -133,7 +133,7 @@ digit      = "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" ;
 ws         = { " " | "\t" | "\n" | "\v" | "\f" | "\r" } ;
 ```
 
-### Semantics
+### 4.2. Semantics
 
 | Rule             | Meaning                                                                      |
 |------------------|------------------------------------------------------------------------------|
@@ -146,14 +146,14 @@ ws         = { " " | "\t" | "\n" | "\v" | "\f" | "\r" } ;
 | `sides` `%`      | Shorthand for 100, so `d%` is `d100`.                                        |
 | `expression`     | Terms are added or subtracted strictly left to right.                        |
 
-### Whitespace and case
+### 4.3. Whitespace and case
 
 - Whitespace is allowed before a term, around `+` and `-`, and at the end of the expression.
 - Whitespace is also allowed between the `d` and a numeric side count, so `2d 6` is legal.
 - Whitespace is **not** allowed between the count and the `d` (`2 d6`), before `%`, before `k` (`d6 kh`), or between `kh`/`kl` and its number (`kh 3`).
 - `d` and `k` may be upper or lower case. The `h` / `l` after `k` must be lower case.
 
-### Constraints
+### 4.4. Constraints
 
 These are parse errors:
 
@@ -162,7 +162,7 @@ These are parse errors:
 - A side count that is not in the `DieType` table, such as `d7`.
 - Characters left over after the expression, such as the `x` in `3d6x`.
 
-### Examples
+### 4.5. Examples
 
 | Input                  | Result                                           |
 |------------------------|--------------------------------------------------|
@@ -179,23 +179,23 @@ These are parse errors:
 | $3\text{d}6\text{x}$   | Error: trailing character                        |
 | $-1\text{d}6$          | Error: no unary minus                            |
 
-### How the pieces fit together
+### 4.6. How the pieces fit together
 
 - `term()` parses one dice roll or constant, rolls the dice, and sums them. For `kh`/`kl` it sorts a copy of the rolls and sums the top or bottom `K`.
 - `roll()` evaluates the `+`/`-` chain left to right and rejects trailing garbage such as `3d6x`.
 - A reverse lookup (`die_from_sides`) maps the number after `d` to a `DieType`, which is how unsupported dice get rejected.
 - Randomness comes from `get_rand_32()`. `roll_die()` uses rejection sampling over the full 32-bit range, so there is no modulo bias.
 
-## Adding a die
+## 5. Adding a die
 
 Add an entry to the `DieType` enum (before `DIE_COUNT`) and to both the `die_sides` and `die_names` tables. The parser picks it up automatically.
 
-## Notes
+## 6. Notes
 
 - The parser keeps its state in file-level statics, so it is **not re-entrant**. Don't call `roll()` from two cores or threads at once.
 - Evaluation is strictly left to right; there is no `*`, `/`, or parentheses.
 
-## Ideas for extending it
+## 7. Ideas for extending it
 
 - Drop modifiers (`dl`, `dh`)
 - Exploding dice (`!`), with a depth cap
