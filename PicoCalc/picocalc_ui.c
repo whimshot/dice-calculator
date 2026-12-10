@@ -105,8 +105,10 @@ void setup_split_screen(void)
     lcd_define_scrolling(top_pixels, bottom_pixels);
 
     // 2. Draw static header (row 0) and footer (MAX_ROW)
+    char topbar_temp[64];
+    snprintf(topbar_temp, sizeof(topbar_temp), "%s v%s", PICO_PROGRAM_NAME, PICO_PROGRAM_VERSION_STRING);
     char topbar[64];
-    snprintf(topbar, sizeof(topbar), "%39s", PICO_PROGRAM_NAME);
+    snprintf(topbar, sizeof(topbar), "%39s", topbar_temp);
     lcd_set_underscore(true);
     lcd_set_bold(true);
     lcd_putstr(0, 0, topbar);
