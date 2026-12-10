@@ -323,6 +323,8 @@ static int term(void)
 {
     skip();
 
+    int sides = 2;
+
     // Leading count. If there isn't one, "d20" means "1d20".
     int has_count = isdigit((unsigned char)*p);
     int count = has_count ? number() : 1;
@@ -338,7 +340,6 @@ static int term(void)
     {
         p++; // consume the 'd'
 
-        int sides;
         if (*p == '%')
         {
             p++;
@@ -365,7 +366,11 @@ static int term(void)
         return count;
     }
 
-    // Validate: the die must exist in our table and the count must be sane.
+    /*
+        Validate: the die must exist in our table and the count must be sane.
+        for % die the max count is smaller than others.
+
+    */
     if (type < 0 || count < 1 || count > MAX_DICE)
     {
         ok = 0;

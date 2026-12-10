@@ -30,6 +30,7 @@ uint16_t spring_bouquet = RGB(109, 206, 135);
 uint16_t dusty_red = RGB(238, 75, 43);
 uint16_t muted_bright_blue = RGB(80, 150, 235);
 
+bool VERBOSE_OUTPUT = false;
 
 const char *responses[] = {"Say What!?!", "NOPE!", "Are you kidding?!",
                            "Touch Grass!", "Um, No?"};
@@ -107,15 +108,14 @@ void setup_split_screen(void)
 
     // 2. Draw static header (row 0) and footer (MAX_ROW)
     char topbar[64];
-    snprintf(topbar, sizeof(topbar), "%s (v%s)", PICO_PROGRAM_NAME, PICO_PROGRAM_VERSION_STRING);
-    lcd_set_bold(true);
+    snprintf(topbar, sizeof(topbar), "%s (v%s)", PICO_PROGRAM_NAME,
+             PICO_PROGRAM_VERSION_STRING);
     lcd_putstr(0, 0, topbar);
     char bottombar[40];
     snprintf(bottombar, sizeof(bottombar), "%s", "> ");
     lcd_set_foreground(muted_bright_blue);
     lcd_putstr(0, MAX_ROW - 1, bottombar);
     lcd_set_foreground(white);
-    lcd_set_bold(false);
 }
 
 int main()
@@ -171,6 +171,49 @@ int main()
                 lcd_scroll_clear();
                 continue;
             }
+            else if (strcmp(rollstring, "verbose") == 0 ||
+                     strcmp(rollstring, "verb") == 0 ||
+                     strcmp(rollstring, "ver") == 0 ||
+                     strcmp(rollstring, "vrb") == 0 ||
+                     strcmp(rollstring, "v") == 0)
+            {
+                /*
+                    Turn verbose output on and off. Show or don't show
+                    the individual rolls for each die.
+                */
+                VERBOSE_OUTPUT = !VERBOSE_OUTPUT;
+                char verbose_status[64] = "";
+                int status_start_column;
+                lcd_erase_line(
+                    0, 19, 39); // clear out the status portion of the top bar
+                if (VERBOSE_OUTPUT && (strcmp(rollstring, "verb") == 0 ||
+                                       strcmp(rollstring, "vrb") == 0))
+                {
+                    /*
+                        Gen X Easter Egg
+                    */
+                    strcpy(verbose_status, "VERB! That's What's Happening!");
+                    status_start_column = 64 - strlen(verbose_status);
+                    lcd_set_font(&font_5x10);
+                    lcd_set_foreground(spring_bouquet);
+                    lcd_putstr(status_start_column, 0, verbose_status);
+                    lcd_set_foreground(white);
+                    lcd_set_font(&font_8x10);
+                }
+                else if (VERBOSE_OUTPUT)
+                {
+                    strcpy(verbose_status, "Verbose");
+                    status_start_column = 64 - strlen(verbose_status);
+
+                    lcd_set_font(&font_5x10);
+                    lcd_set_foreground(mustard);
+                    lcd_putstr(56, 0, verbose_status);
+                    lcd_set_foreground(white);
+                    lcd_set_font(&font_8x10);
+                }
+
+                continue;
+            }
 
             RollResult r;
 
@@ -190,40 +233,64 @@ int main()
                 lcd_set_foreground(spring_bouquet);
                 lcd_putstr(1, bottom_scroll_row, roll_formatted);
                 lcd_scroll_up();
-                lcd_set_foreground(mustard);
-                int num_tokens = parse_dice_expression(r.detail, tokens, 64);
-                char operator_string[8];
-                memset(operator_string, 0, sizeof(operator_string));
-                for (int i = 0; i < num_tokens; i++)
+                if (VERBOSE_OUTPUT)
                 {
                     lcd_set_foreground(mustard);
-                    if (tokens[i].is_operator)
+                    int num_tokens =
+                        parse_dice_expression(r.detail, tokens, 64);
+                    char operator_string[8];
+                    char token_string[64];
+                    char token_final[64];
+
+                    memset(operator_string, 0, sizeof(operator_string));
+                    for (int i = 0; i < num_tokens; i++)
                     {
-                        strcpy(operator_string, tokens[i].value);
-                    }
-                    else if (i > 0)
-                    {
-                        char token_string[128];
-                        char token_final[128];
-                        snprintf(token_string, sizeof(token_string), "%s %s",
-                                 operator_string, tokens[i].value);
-                        snprintf(token_final, sizeof(token_final), "%39s",
-                                 token_string);
-                        lcd_putstr(0, bottom_scroll_row, token_final);
-                        lcd_scroll_up();
-                        memset(token_string, 0, sizeof(token_string));
-                        memset(token_final, 0, sizeof(token_final));
-                        memset(operator_string, 0, sizeof(operator_string));
-                    }
-                    else
-                    {
-                        char token_string[128];
-                        snprintf(token_string, sizeof(token_string), "%39s",
-                                 tokens[i].value);
-                        lcd_putstr(0, bottom_scroll_row, token_string);
-                        lcd_scroll_up();
-                        memset(token_string, 0, sizeof(token_string));
-                        memset(operator_string, 0, sizeof(operator_string));
+                        lcd_set_foreground(mustard);
+                        if (tokens[i].is_operator)
+                        {
+                            strcpy(operator_string, tokens[i].value);
+                        }
+                        else if (i > 0)
+                        {
+                            snprintf(token_string, sizeof(token_string),
+                                     "%s %s", operator_string, tokens[i].value);
+                            if (strlen(token_string) > 38)
+                            {
+                                snprintf(token_final, sizeof(token_final),
+                                         "%63s", token_string);
+                                lcd_set_font(&font_5x10);
+                            }
+                            else
+                            {
+                                snprintf(token_final, sizeof(token_final),
+                                         "%39s", token_string);
+                            }
+                            lcd_putstr(0, bottom_scroll_row, token_final);
+                            lcd_scroll_up();
+                            lcd_set_font(&font_8x10);
+                            memset(token_string, 0, sizeof(token_string));
+                            memset(token_final, 0, sizeof(token_final));
+                            memset(operator_string, 0, sizeof(operator_string));
+                        }
+                        else
+                        {
+                            if (strlen(tokens[i].value) > 38)
+                            {
+                                snprintf(token_string, sizeof(token_final),
+                                         "%63s", tokens[i].value);
+                                lcd_set_font(&font_5x10);
+                            }
+                            else
+                            {
+                                snprintf(token_string, sizeof(token_final),
+                                         "%39s", tokens[i].value);
+                            }
+                            lcd_putstr(0, bottom_scroll_row, token_string);
+                            lcd_scroll_up();
+                            lcd_set_font(&font_8x10);
+                            memset(token_string, 0, sizeof(token_string));
+                            memset(operator_string, 0, sizeof(operator_string));
+                        }
                     }
                 }
                 lcd_set_foreground(dusty_red);
@@ -231,7 +298,7 @@ int main()
                 lcd_scroll_up();
                 lcd_set_foreground(white);
                 memset(rollstring, 0, sizeof(rollstring));
-                lcd_erase_line(MAX_ROW - 1 , 1, 39);
+                lcd_erase_line(MAX_ROW - 1, 1, 39);
             }
             else
             {
