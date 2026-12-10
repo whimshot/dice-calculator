@@ -1,4 +1,4 @@
-# Simple Dice Roll Calculator
+# A (not always so simple) Dice Roll Calculator
 
 A small, dependency-light parser and roller for standard RPG dice notation,
 written in C for the [ClockworkPi](https://www.clockworkpi.com/)
