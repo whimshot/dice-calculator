@@ -18,17 +18,17 @@
  *   4. main(): setup, then a polling loop that redraws only on change
  */
 
-#include <stdarg.h> // va_list, for our printf-style drawing helper
-#include <stdio.h>  // vsnprintf()
-#include <string.h> // strlen()
+#include "dice.h"
+#include "dice_icons.h"
 #include "hardware/pio.h"
 #include "hardware/spi.h"
 #include "hardware/sync.h" // save_and_disable_interrupts(), restore_interrupts()
 #include "pico/stdlib.h"
 #include "u8g2.h"
 #include "ws2812.pio.h"
-#include "dice.h"
-#include "dice_icons.h"
+#include <stdarg.h> // va_list, for our printf-style drawing helper
+#include <stdio.h>  // vsnprintf()
+#include <string.h> // strlen()
 
 /* ------------------------------------------------------------------------
  * Pin definitions
@@ -120,8 +120,8 @@ static const uint32_t key_bright_colors[NUM_PIXELS] = {
     BRIGHT_ORANGE, BRIGHT_MINT,   BRIGHT_MAGENTA // keys + 0 -
 };
 
-const char *keys[NUM_PIXELS] = {"C", "4", "6", "8", "10", "12",
-                               "16", "20", "%", "+", "R", "-"};
+const char *keys[NUM_PIXELS] = {"C",  "4",  "6", "8", "10", "12",
+                                "16", "20", "%", "+", "R",  "-"};
 
 static inline void put_pixel(PIO pio, uint sm, uint32_t pixel_grb)
 {
@@ -488,16 +488,18 @@ int main(void)
     u8g2_ClearBuffer(&u8g2);
     u8g2_DrawFrame(&u8g2, 0, 0, 128, 64);
     u8g2_SetFont(&u8g2, u8g2_font_adventurer_tr);
-    u8g2_DrawStr(&u8g2, 28, 16, "Dice-O-Pad");
-    u8g2_DrawXBM(&u8g2, 4, 22, d4_outline_w,  d4_outline_h,  d4_outline_bits);
-    u8g2_DrawXBM(&u8g2, 24, 22, d6_outline_w,  d6_outline_h,  d6_outline_bits);
-    u8g2_DrawXBM(&u8g2, 44, 22, d8_outline_w,  d8_outline_h,  d8_outline_bits);
-    u8g2_DrawXBM(&u8g2, 64, 22, d10_outline_w,  d10_outline_h,  d10_outline_bits);
-    u8g2_DrawXBM(&u8g2, 84, 22, d12_outline_w,  d12_outline_h,  d12_outline_bits);
-    u8g2_DrawXBM(&u8g2, 104, 22, d20_outline_w,  d20_outline_h,  d20_outline_bits);
+    u8g2_DrawStr(&u8g2, 26, 16, "Dice-O-Pad");
+    u8g2_DrawXBM(&u8g2, 4, 22, d4_outline_w, d4_outline_h, d4_outline_bits);
+    u8g2_DrawXBM(&u8g2, 24, 22, d6_outline_w, d6_outline_h, d6_outline_bits);
+    u8g2_DrawXBM(&u8g2, 44, 22, d8_outline_w, d8_outline_h, d8_outline_bits);
+    u8g2_DrawXBM(&u8g2, 64, 22, d10_outline_w, d10_outline_h, d10_outline_bits);
+    u8g2_DrawXBM(&u8g2, 84, 22, d12_outline_w, d12_outline_h, d12_outline_bits);
+    u8g2_DrawXBM(&u8g2, 104, 22, d20_outline_w, d20_outline_h,
+                 d20_outline_bits);
     u8g2_SetFont(&u8g2, u8g2_font_6x10_tf);
     char version_string[8];
-    snprintf(version_string, sizeof(version_string), "v%s", PICO_PROGRAM_VERSION_STRING);
+    snprintf(version_string, sizeof(version_string), "v%s",
+             PICO_PROGRAM_VERSION_STRING);
     u8g2_DrawStr(&u8g2, 4, 60, version_string);
     u8g2_SendBuffer(&u8g2);
 
