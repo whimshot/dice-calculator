@@ -54,6 +54,7 @@ set(TINY_REGEX_C_SOURCE_FILES
 set(PICOCALC_UI_SOURCE_FILES
     PicoCalc/picocalc_ui.c 
     PicoCalc/read_line.c
+    PicoCalc/history.c
 )
 
 set(PICOCALC_TEXT_STARTER_SOURCE_FILES
@@ -141,7 +142,7 @@ add_library(fatfs STATIC
 target_include_directories(fatfs PUBLIC ${FATFS_DIR})
 
 pico_set_program_name(DiceCalc "DiceCalc")
-pico_set_program_version(DiceCalc "1.0.13")
+pico_set_program_version(DiceCalc "1.0.14")
 
 # Generate PIO header
 pico_generate_pio_header(${PROJECT_NAME} ${CMAKE_CURRENT_LIST_DIR}/external/picocalc-text-starter/drivers/audio.pio)

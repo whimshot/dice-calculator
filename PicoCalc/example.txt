@@ -1,0 +1,12 @@
+char input[MAX_STRING_LEN];
+
+if (read_line(input, sizeof(input), &hb))
+{
+    // Skip empty lines, and skip repeats of the most recent entry.
+    char newest[MAX_STRING_LEN];
+    bool is_repeat = hrb_get(&hb, 0, newest, sizeof(newest)) &&
+                     strcmp(newest, input) == 0;
+
+    if (input[0] != '\0' && !is_repeat)
+        hrb_push(&hb, input);
+}

@@ -15,22 +15,28 @@
 #include "screenshot/lcdshot.h"
 #include "third_party/picocalc-shell/picocalc_shell.h"
 
+#include "PicoCalc/history.h"
 #include "dice.h" // DieType, RollResult, MAX_DICE, DETAIL_LEN, roll()
 #include "read_line.h"
 
 volatile bool user_interrupt = false;
-
-/* ------------------------------------------------------------------------
- * Demo
- * ------------------------------------------------------------------------ */
 
 uint16_t white = RGB(224, 224, 224);
 uint16_t mustard = RGB(225, 173, 1);
 uint16_t spring_bouquet = RGB(109, 206, 135);
 uint16_t dusty_red = RGB(238, 75, 43);
 uint16_t muted_bright_blue = RGB(80, 150, 235);
+uint16_t dusty_purple = RGB(130, 95, 135);
 
 bool VERBOSE_OUTPUT = false;
+
+/*
+    History Buffer
+
+    Store a history of past rolls
+*/
+
+HistoryRingBuffer hb;
 
 const char *responses[] = {"Say What!?!", "NOPE!", "Are you kidding?!",
                            "Touch Grass!", "Um, No?"};
@@ -121,7 +127,6 @@ void setup_split_screen(void)
 int main()
 {
     picocalc_init();
-
     lcd_enable_cursor(false);
     sb_write_keyboard_backlight(255);
     sb_write_lcd_backlight(255);
@@ -130,6 +135,8 @@ int main()
 
     char rollstring[64];
 
+    hrb_init(&hb);
+
     while (true)
     {
         memset(rollstring, 0, sizeof(rollstring));
@@ -137,7 +144,7 @@ int main()
         lcd_erase_line(MAX_ROW - 1, 1, 39);
         lcd_erase_line(MAX_ROW - 1, 3, 39);
 
-        if (read_line(rollstring, sizeof(rollstring)))
+        if (read_line(rollstring, sizeof(rollstring), &hb))
         {
             if (strcmp(rollstring, "bootsel") == 0 ||
                 strcmp(rollstring, "bs") == 0)
@@ -145,8 +152,9 @@ int main()
                 // reboot into BOOTSEL mode
                 reset_usb_boot(0, 0);
             }
-            else if (strcmp(rollstring, "exit") == 0 ||
-                     strcmp(rollstring, "bye") == 0 ||
+            else if (strcmp(rollstring, "bye") == 0 ||
+                     strcmp(rollstring, "exit") == 0 ||
+                     strcmp(rollstring, "quit") == 0 ||
                      strcmp(rollstring, "loader") == 0)
             {
                 // leave your loop / quit
@@ -164,9 +172,9 @@ int main()
                 lcd_screenshot(PICO_PROGRAM_NAME, saved, sizeof(saved));
                 continue;
             }
-            else if (strcmp(rollstring, "clear") == 0 ||
+            else if (strcmp(rollstring, "clr") == 0 ||
                      strcmp(rollstring, "cls") == 0 ||
-                     strcmp(rollstring, "clr") == 0)
+                     strcmp(rollstring, "clear") == 0)
             {
                 lcd_scroll_clear();
                 continue;
@@ -211,7 +219,22 @@ int main()
                     lcd_set_foreground(white);
                     lcd_set_font(&font_8x10);
                 }
-
+                continue;
+            }
+            else if (strcmp(rollstring, "history") == 0 ||
+                     strcmp(rollstring, "hist") == 0 ||
+                     strcmp(rollstring, "h") == 0)
+            {
+                lcd_set_foreground(dusty_purple);
+                char line[MAX_STRING_LEN];
+                for (size_t i = 0; hrb_get(&hb, i, line, sizeof(line)); i++)
+                {   
+                    char history_line[64];
+                    snprintf(history_line, sizeof(history_line), "%zu: %s", i, line);
+                    lcd_putstr(1, bottom_scroll_row, history_line);
+                    lcd_scroll_up();
+                }
+                lcd_set_foreground(white);
                 continue;
             }
 
@@ -219,6 +242,7 @@ int main()
 
             if (roll(rollstring, &r))
             {
+                hrb_push(&hb, r.rollstring);
                 char total[40];
                 char total_formatted[40];
                 char roll_formatted[40];
@@ -316,6 +340,8 @@ int main()
                 lcd_set_foreground(white);
             }
             lcd_erase_line(MAX_ROW - 1, 1, 39);
+            lcd_move_cursor(2, MAX_ROW - 1);
+            lcd_enable_cursor(true);
         }
     }
 }
