@@ -227,10 +227,12 @@ int main()
             {
                 lcd_set_foreground(dusty_purple);
                 char line[MAX_STRING_LEN];
-                for (size_t i = 0; hrb_get(&hb, i, line, sizeof(line)); i++)
-                {   
+                for (size_t i = hb.count - 1;
+                     hrb_get(&hb, i, line, sizeof(line)); i--)
+                {
                     char history_line[64];
-                    snprintf(history_line, sizeof(history_line), "%zu: %s", i, line);
+                    snprintf(history_line, sizeof(history_line), "%2zu %s", i,
+                             line);
                     lcd_putstr(1, bottom_scroll_row, history_line);
                     lcd_scroll_up();
                 }
@@ -242,42 +244,108 @@ int main()
 
             if (roll(rollstring, &r))
             {
-                hrb_push(&hb, r.rollstring);
+                // Skip empty lines, and skip repeats of the most recent entry.
+                char newest[MAX_STRING_LEN];
+                bool is_repeat = hrb_get(&hb, 0, newest, sizeof(newest)) &&
+                                 strcmp(newest, rollstring) == 0;
+
+                if (rollstring[0] != '\0' && !is_repeat)
+                    hrb_push(&hb, rollstring);
+
                 char total[40];
                 char total_formatted[40];
-                char roll_formatted[40];
-                Token tokens[20];
+                Token roll_definitions[20];
+                Token roll_results[20];
+                int num_results =
+                    parse_dice_expression(r.detail, roll_results, 64);
 
-                snprintf(roll_formatted, sizeof(roll_formatted), "%-38s",
-                         r.rollstring);
-                snprintf(total, sizeof(total), "= %d", r.total);
-                snprintf(total_formatted, sizeof(total_formatted), "%38s",
-                         total);
+                int num_definitions =
+                    parse_dice_expression(r.rollstring, roll_definitions, 64);
 
+                snprintf(total_formatted, sizeof(total_formatted), "= %-5d",
+                         r.total);
+                /*
+                    Print the original string
+                */
                 lcd_set_foreground(spring_bouquet);
-                lcd_putstr(1, bottom_scroll_row, roll_formatted);
-                lcd_scroll_up();
+                if (strlen(r.rollstring) < 16 && !VERBOSE_OUTPUT)
+                {
+                    char roll_formatted[40];
+                    snprintf(roll_formatted, sizeof(roll_formatted), "%-16s",
+                             r.rollstring);
+                    lcd_putstr(1, bottom_scroll_row, roll_formatted);
+                    lcd_set_foreground(dusty_red);
+                    lcd_putstr(34, bottom_scroll_row, total_formatted);
+                    lcd_scroll_up();
+                }
+                else if (strlen(r.rollstring) < 16 && VERBOSE_OUTPUT)
+                {
+                    char roll_formatted[40];
+                    snprintf(roll_formatted, sizeof(roll_formatted), "%-38s",
+                             r.rollstring);
+                    lcd_putstr(1, bottom_scroll_row, roll_formatted);
+                    lcd_scroll_up();
+                }
+                else
+                {
+                    char operator_string[8];
+                    char token_string[64];
+                    memset(operator_string, 0, sizeof(operator_string));
+                    for (int i = 0; i < num_definitions; i += 2)
+                    {
+                        if (i > 0)
+                        {
+                            snprintf(token_string, sizeof(token_string),
+                                     "%s %-5s", roll_definitions[i - 1].value,
+                                     roll_definitions[i].value);
+                            lcd_putstr(0, bottom_scroll_row, token_string);
+                            if (i == num_definitions - 1 &&
+                                !VERBOSE_OUTPUT) // last roll definitions
+                            {
+                                lcd_set_foreground(dusty_red);
+                                lcd_putstr(34, bottom_scroll_row,
+                                           total_formatted);
+                            }
+                            lcd_scroll_up();
+                            memset(token_string, 0, sizeof(token_string));
+                            memset(operator_string, 0, sizeof(operator_string));
+                        }
+                        else
+                        {
+                            snprintf(token_string, sizeof(token_string),
+                                     "%-1s %-5s", "",
+                                     roll_definitions[i].value);
+                            lcd_putstr(0, bottom_scroll_row, token_string);
+                            lcd_scroll_up();
+                            memset(token_string, 0, sizeof(token_string));
+                            memset(operator_string, 0, sizeof(operator_string));
+                        }
+                    }
+                }
+                /*
+                    Print out the individual rolls
+                */
                 if (VERBOSE_OUTPUT)
                 {
                     lcd_set_foreground(mustard);
-                    int num_tokens =
-                        parse_dice_expression(r.detail, tokens, 64);
                     char operator_string[8];
                     char token_string[64];
                     char token_final[64];
+                    int start_column = 0;
 
                     memset(operator_string, 0, sizeof(operator_string));
-                    for (int i = 0; i < num_tokens; i++)
+                    for (int i = 0; i < num_results; i++)
                     {
                         lcd_set_foreground(mustard);
-                        if (tokens[i].is_operator)
+                        if (roll_results[i].is_operator)
                         {
-                            strcpy(operator_string, tokens[i].value);
+                            strcpy(operator_string, roll_results[i].value);
                         }
                         else if (i > 0)
                         {
                             snprintf(token_string, sizeof(token_string),
-                                     "%s %s", operator_string, tokens[i].value);
+                                     "%s %s", operator_string,
+                                     roll_results[i].value);
                             if (strlen(token_string) > 38)
                             {
                                 snprintf(token_final, sizeof(token_final),
@@ -287,9 +355,11 @@ int main()
                             else
                             {
                                 snprintf(token_final, sizeof(token_final),
-                                         "%39s", token_string);
+                                         "%*s", strlen(token_string), token_string);
+                                start_column = 40 - strlen(token_string);
+                                lcd_set_font(&font_8x10);
                             }
-                            lcd_putstr(0, bottom_scroll_row, token_final);
+                            lcd_putstr(start_column, bottom_scroll_row, token_final);
                             lcd_scroll_up();
                             lcd_set_font(&font_8x10);
                             memset(token_string, 0, sizeof(token_string));
@@ -298,16 +368,17 @@ int main()
                         }
                         else
                         {
-                            if (strlen(tokens[i].value) > 38)
+                            if (strlen(roll_results[i].value) > 38)
                             {
                                 snprintf(token_string, sizeof(token_final),
-                                         "%63s", tokens[i].value);
+                                         "%63s", roll_results[i].value);
                                 lcd_set_font(&font_5x10);
                             }
                             else
                             {
                                 snprintf(token_string, sizeof(token_final),
-                                         "%39s", tokens[i].value);
+                                         "%39s", roll_results[i].value);
+                                lcd_set_font(&font_8x10);
                             }
                             lcd_putstr(0, bottom_scroll_row, token_string);
                             lcd_scroll_up();
@@ -316,13 +387,13 @@ int main()
                             memset(operator_string, 0, sizeof(operator_string));
                         }
                     }
+                    lcd_set_foreground(dusty_red);
+                    lcd_putstr(34, bottom_scroll_row, total_formatted);
+                    lcd_scroll_up();
                 }
-                lcd_set_foreground(dusty_red);
-                lcd_putstr(0, bottom_scroll_row, total_formatted);
-                lcd_scroll_up();
                 lcd_set_foreground(white);
                 memset(rollstring, 0, sizeof(rollstring));
-                lcd_erase_line(MAX_ROW - 1, 1, 39);
+                lcd_erase_line(MAX_ROW - 1, 1, 40);
             }
             else
             {
@@ -339,9 +410,8 @@ int main()
                 lcd_scroll_up();
                 lcd_set_foreground(white);
             }
+            lcd_scroll_up();
             lcd_erase_line(MAX_ROW - 1, 1, 39);
-            lcd_move_cursor(2, MAX_ROW - 1);
-            lcd_enable_cursor(true);
         }
     }
 }
