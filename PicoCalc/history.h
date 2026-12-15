@@ -6,7 +6,7 @@
 #include <string.h>
 #include <stdint.h>
 
-#define BUFFER_CAPACITY 5
+#define BUFFER_CAPACITY 32
 #define MAX_STRING_LEN  64
 
 typedef struct {
