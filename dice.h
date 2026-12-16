@@ -17,7 +17,7 @@ extern "C"
 {
 #endif
 
-#define MAX_DICE 16   /* most dice allowed in one term */
+#define MAX_DICE 12   /* most dice allowed in one term ex. 12d12 */
 #define DETAIL_LEN 256 /* size of the breakdown buffer, including the '\0' */
 
     /*

@@ -144,6 +144,8 @@ target_include_directories(fatfs PUBLIC ${FATFS_DIR})
 pico_set_program_name(DiceCalc "DiceCalc")
 pico_set_program_version(DiceCalc "1.0.14")
 
+target_compile_definitions(DiceCalc PRIVATE PICO_STACK_SIZE=0x1000)
+
 # Generate PIO header
 pico_generate_pio_header(${PROJECT_NAME} ${CMAKE_CURRENT_LIST_DIR}/external/picocalc-text-starter/drivers/audio.pio)
 # Generate ws2812.pio.h from ws2812.pio into the build directory
