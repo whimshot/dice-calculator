@@ -142,7 +142,7 @@ add_library(fatfs STATIC
 target_include_directories(fatfs PUBLIC ${FATFS_DIR})
 
 pico_set_program_name(DiceCalc "DiceCalc")
-pico_set_program_version(DiceCalc "1.0.16")
+pico_set_program_version(DiceCalc "1.0.17")
 
 target_compile_definitions(DiceCalc PRIVATE PICO_STACK_SIZE=0x1000)
 

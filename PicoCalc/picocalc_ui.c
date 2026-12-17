@@ -29,8 +29,6 @@ const uint16_t muted_bright_blue = RGB(80, 150, 235); // prompt
 const uint16_t dusty_purple = RGB(130, 95, 135);      // history screen
 const uint16_t mauve = RGB(224, 176, 255);
 
-bool VERBOSE_OUTPUT = false;
-
 const uint8_t WIDE_SCREEN = 64;
 const uint8_t NARROW_SCREEN = 40;
 const uint8_t MAX_INLINE_DETAIL_LENGTH = 32;
@@ -180,47 +178,39 @@ void setup_split_screen(void)
     lcd_set_foreground(white);
 }
 
-void set_verbose(char rollstring[64])
+void verbose_status(char rollstring[64], bool verbose)
 {
     /*
-        Turn verbose output on and off. Show or don't show
-        the individual rolls for each die.
+        Show whether we are in verbose mode.
     */
-    VERBOSE_OUTPUT = !VERBOSE_OUTPUT;
     char verbose_status[64] = "";
     int status_start_column;
     lcd_erase_line(0, 19, 39); // clear out the status portion of the top bar
-    if (VERBOSE_OUTPUT && (strcmp(rollstring, "verb") == 0))
+    if (verbose && (strcmp(rollstring, "verb") == 0))
     {
-        /*
-            Gen X Easter Egg
-        */
+        // Gen X Easter Egg
         strcpy(verbose_status, "VERB! That's What's Happening!");
         status_start_column = 64 - strlen(verbose_status);
-        lcd_set_font(&font_5x10);
         lcd_set_foreground(spring_bouquet);
-        lcd_putstr(status_start_column, 0, verbose_status);
-        lcd_set_foreground(white);
-        lcd_set_font(&font_8x10);
     }
-    else if (VERBOSE_OUTPUT)
+    else if (verbose)
     {
         strcpy(verbose_status, "Verbose");
         status_start_column = 64 - strlen(verbose_status);
-
-        lcd_set_font(&font_5x10);
         lcd_set_foreground(mustard);
-        lcd_putstr(56, 0, verbose_status);
-        lcd_set_foreground(white);
-        lcd_set_font(&font_8x10);
     }
+    lcd_set_font(&font_5x10);
+    lcd_putstr(status_start_column, 0, verbose_status);
+    lcd_set_foreground(white);
+    lcd_set_font(&font_8x10);
 }
 
 /*
     Display the results of a roll: the expression, the total, and,
     in verbose mode, the individual die results.
 */
-static void display_roll_result(const RollResult *r, bool verbose)
+static void display_roll_result(const RollResult *r, bool verbose,
+                                bool expanded)
 {
     Token roll_definitions[MAX_TOKENS];
     Token roll_results[MAX_TOKENS];
@@ -240,28 +230,60 @@ static void display_roll_result(const RollResult *r, bool verbose)
     if (num_definitions == 1)
     {
         lcd_putstr(offset, SCROLL_BOTTOM, r->rollstring);
-        if (strlen(r->rollstring) > 6) lcd_scroll_up();
         if (verbose)
         {
             lcd_set_foreground(mustard);
-            if (strlen(r->detail) > MAX_INLINE_DETAIL_LENGTH)
+
+            if ((strlen(r->rollstring) + strlen(r->detail) +
+                 strlen(total_formatted)) < NARROW_SCREEN)
             {
-                lcd_set_font(&font_5x10);
-                offset = WIDE_SCREEN -
-                         (strlen(total_formatted) + strlen(r->detail) + 4);
-            }
-            else
-            {
-                lcd_set_font(&font_8x10);
                 offset = NARROW_SCREEN -
-                         (strlen(total_formatted) + strlen(r->detail));
+                         (strlen(r->detail) + strlen(total_formatted));
+                lcd_putstr(offset, SCROLL_BOTTOM, r->detail);
             }
-            lcd_putstr(offset, SCROLL_BOTTOM, r->detail);
+            // else if ((strlen(r->detail) + strlen(total_formatted)) <
+            //          NARROW_SCREEN)
+            // {
+            //     lcd_scroll_up();
+            //     offset = NARROW_SCREEN -
+            //              (strlen(r->detail) + strlen(total_formatted));
+            //     lcd_putstr(offset, SCROLL_BOTTOM, r->detail);
+            // }
+            // else if (strlen(r->detail) < NARROW_SCREEN)
+            // {
+            //     lcd_scroll_up();
+            //     offset = NARROW_SCREEN - strlen(r->detail);
+            //     lcd_putstr(offset, SCROLL_BOTTOM, r->detail);
+            //     lcd_scroll_up();
+            // }
+            else if (strlen(r->detail) <= NARROW_SCREEN)
+            {
+                offset = WIDE_SCREEN -
+                         (strlen(r->detail) + strlen(total_formatted) + 4);
+                lcd_set_font(&font_5x10);
+                lcd_putstr(offset, SCROLL_BOTTOM, r->detail);
+                lcd_set_font(&font_8x10);
+            }
+            else if (strlen(r->detail) > NARROW_SCREEN)
+            {
+                lcd_scroll_up();
+                offset = WIDE_SCREEN -
+                         (strlen(r->detail) + strlen(total_formatted) + 4);
+                lcd_set_font(&font_5x10);
+                lcd_putstr(offset, SCROLL_BOTTOM, r->detail);
+                lcd_set_font(&font_8x10);
+            }
+            if (expanded)
+            {
+                lcd_scroll_up();
+                lcd_putstr(offset, SCROLL_BOTTOM, r->generated);
+                lcd_scroll_up();
+            }
         }
         lcd_set_foreground(dusty_red);
-        lcd_set_font(&font_8x10);
         offset = NARROW_SCREEN - strlen(total_formatted);
         lcd_putstr(offset, SCROLL_BOTTOM, total_formatted);
+
         lcd_scroll_up();
         offset = 0;
     }
@@ -300,6 +322,11 @@ static void display_roll_result(const RollResult *r, bool verbose)
                         lcd_set_font(&font_8x10);
                         offset = NARROW_SCREEN - strlen(detail);
                     }
+                    if (expanded)
+                    {
+                        lcd_putstr(offset, SCROLL_BOTTOM, r->generated);
+                        lcd_scroll_up();
+                    }
                     lcd_putstr(offset, SCROLL_BOTTOM, detail);
                     lcd_set_font(&font_8x10);
                 }
@@ -331,6 +358,11 @@ static void display_roll_result(const RollResult *r, bool verbose)
                         lcd_set_font(&font_8x10);
                         offset = NARROW_SCREEN - strlen(detail);
                     }
+                    if (expanded)
+                    {
+                        lcd_putstr(offset, SCROLL_BOTTOM, r->generated);
+                        lcd_scroll_up();
+                    }
                     lcd_putstr(offset, SCROLL_BOTTOM, detail);
                     lcd_set_font(&font_8x10);
                 }
@@ -351,7 +383,8 @@ int main()
     setup_split_screen();
 
     int SCROLL_BOTTOM = 26;
-
+    bool expanded = false;
+    bool verbose = false;
     char rollstring[64];
 
     hrb_init(&hb);
@@ -371,6 +404,16 @@ int main()
             {
                 // reboot into BOOTSEL mode
                 reset_usb_boot(0, 0);
+            }
+            else if (strcmp(rollstring, "expanded") == 0)
+            {
+                // expanded turns verbose on/off as well
+                expanded = !expanded;
+                if (!verbose)
+                {
+                    verbose = !verbose;
+                }
+                continue;
             }
             else if (strcmp(rollstring, "bye") == 0 ||
                      strcmp(rollstring, "exit") == 0 ||
@@ -402,7 +445,8 @@ int main()
                      strcmp(rollstring, "verb") == 0 ||
                      strcmp(rollstring, "v") == 0)
             {
-                set_verbose(rollstring);
+                verbose = !verbose;
+                verbose_status(rollstring, verbose);
                 continue;
             }
             else if (strcmp(rollstring, "history") == 0 ||
@@ -430,7 +474,7 @@ int main()
                 if (rollstring[0] != '\0' && !is_repeat)
                     hrb_push(&hb, rollstring);
 
-                display_roll_result(&r, VERBOSE_OUTPUT);
+                display_roll_result(&r, verbose, expanded);
 
                 memset(rollstring, 0, sizeof(rollstring));
                 lcd_erase_line(MAX_ROW - 1, 1, 40);

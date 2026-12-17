@@ -282,7 +282,7 @@ static int roll_die(DieType t)
     // 0..sides-1 is the raw face. Normal dice shift it to 1..sides; a coin
     // keeps 0..1 where 0 is tails and 1 is heads.
     int face = (int)(r % sides);
-    return (t == COIN) ? face : face + 1;
+    return face + 1;
 }
 
 /* qsort comparator: ascending order for ints. */
@@ -388,8 +388,8 @@ static int term(void)
             emit(",");
         if (type == COIN)
         {
-            emit("%c", rolls[i] ? 'H' : 'T'); // 1 = heads, 0 = tails
-            gmit("%d", rolls[i]);
+            emit("%c", rolls[i] == 2 ? 'H' : 'T'); // 1 = heads, 0 = tails
+            gmit("%c", digits[rolls[i] - 1]);
         }
         else
         {
