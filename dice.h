@@ -28,6 +28,7 @@ extern "C"
     typedef enum
     {
         COIN,
+        D2,
         D4,
         D6,
         D8,
