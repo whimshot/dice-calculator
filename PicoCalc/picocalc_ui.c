@@ -357,6 +357,11 @@ static void display_roll_result(const RollResult *r, bool verbose,
     Token roll_results[MAX_TOKENS];     // per-term results (see NOTE below)
     char total_formatted[40];           // the total as text, e.g. " = 14"
     int offset = 0;                     // current drawing column
+
+    // we need both calls to parse_dice_expression to get what we need
+    // for the verbose output.
+    int num_results =
+        parse_dice_expression(r->detail, roll_results, MAX_TOKENS);
     int num_definitions =
         parse_dice_expression(r->rollstring, roll_definitions, MAX_TOKENS);
 
@@ -376,7 +381,8 @@ static void display_roll_result(const RollResult *r, bool verbose,
             wide_space_left is the equivalent for the small font, which fits
             about 1.6 times as many columns.
         */
-        int narrow_space_left = NARROW_SCREEN -(strlen(r->rollstring) + strlen(total_formatted) + 1);
+        int narrow_space_left = NARROW_SCREEN - (strlen(r->rollstring) +
+                                                 strlen(total_formatted) + 1);
         int wide_space_left = narrow_space_left * 1.6;
         // Expression goes at the far left.
         lcd_putstr(offset, SCROLL_BOTTOM, r->rollstring);
@@ -411,7 +417,9 @@ static void display_roll_result(const RollResult *r, bool verbose,
                 // gets a line to itself below the expression, then draw it in
                 // the small font.
                 if (strlen(r->detail) > wide_space_left)
-                {lcd_scroll_up();}
+                {
+                    lcd_scroll_up();
+                }
                 offset = WIDE_SCREEN -
                          (strlen(r->detail) + strlen(total_formatted) + 4);
                 lcd_set_font(&font_5x10);
@@ -557,7 +565,7 @@ int main()
     // Start with an empty history, seeded with one example roll so the
     // history command has something to show.
     hrb_init(&hb);
-    hrb_push(&hb, "2d2 + 4d4 + 6d6 + 8d8 + 10d10");
+    hrb_push(&hb, "7d2 + 4d4kl2 - 5d6 + 8d8kh3 - 3");
 
     while (true)
     {
