@@ -54,6 +54,7 @@ const uint16_t dusty_red = RGB(238, 75, 43);          // roll total
 const uint16_t muted_bright_blue = RGB(80, 150, 235); // prompt
 const uint16_t dusty_purple = RGB(130, 95, 135);      // history screen
 const uint16_t mauve = RGB(224, 176, 255);            // history entries
+const uint16_t light_grey = RGB(200, 200, 200);
 
 /*
     Layout constants, all measured in character cells:
@@ -110,6 +111,7 @@ typedef struct
 */
 typedef struct
 {
+    const char *short_command;
     const char *command;
     const char *explanation;
 } Help;
@@ -118,13 +120,23 @@ typedef struct
     Help screen contents. The final empty entry produces a blank line at the
     end of the listing.
 */
-static const Help help[] = {{"h, help", "This text."},
-                            {"hist, history", "Past rolls."},
-                            {"v, verbose", "Verbose output."},
-                            {"scr, screenshot", "Take a screenshot"},
-                            {"exit, quit", "Exit to loader."},
-                            {"clr, clear", "Clear screen"},
-                            {"", ""}};
+static const Help help[] = {{"", "", ""},
+                            {"h", "help", "This text."},
+                            {"", "", ""},
+                            {"hist", "history", "Past rolls."},
+                            {"", "", ""},
+                            {"v", "verbose", "Verbose output."},
+                            {"", "", ""},
+                            {"scr", "screenshot", "Take a screenshot"},
+                            {"", "", ""},
+                            {"exit", "quit", "Exit to loader."},
+                            {"", "", ""},
+                            {"clr", "clear", "Clear screen"},
+                            {"", "", ""},
+                            {"", "dice options", "coin (c, d2), d4, d6,"},
+                            {"", "", "d8, d10, d12, d16,"},
+                            {"", "", "d20, d100 (d\%)"},
+                            {"", "", ""}};
 
 // Number of entries in the help table.
 #define PAIR_COUNT (sizeof(help) / sizeof(help[0]))
@@ -220,8 +232,15 @@ void help_screen(void)
     for (size_t i = 0; i < PAIR_COUNT; i++)
     {
         lcd_set_foreground(white);
-        lcd_putstr(0, SCROLL_BOTTOM, help[i].command);
-        lcd_set_foreground(white);
+        char command[16];
+        if (strcmp(help[i].short_command, "\0") != 0)
+        {
+            lcd_putstr(0, SCROLL_BOTTOM, help[i].short_command);
+            lcd_scroll_up();
+        }
+        snprintf(command, sizeof(command), "%s", help[i].command);
+        lcd_putstr(0, SCROLL_BOTTOM, command);
+        lcd_set_foreground(light_grey);
         lcd_putstr(16, SCROLL_BOTTOM, help[i].explanation);
         lcd_scroll_up();
     }
@@ -692,7 +711,7 @@ int main()
             {
                 /*
                     Invalid input: echo what was typed in green, then answer
-                    with a random sassy reply right-aligned in red.                
+                    with a random sassy reply right-aligned in red.
                 */
                 lcd_set_foreground(spring_bouquet);
                 lcd_putstr(0, SCROLL_BOTTOM, rollstring);
