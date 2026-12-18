@@ -168,18 +168,24 @@ int parse_dice_expression(const char *expr, Token *tokens, int max_tokens)
             count++;
             p++;
         }
-        // 3. Otherwise, read a dice specification (e.g., "4d3") or flat
-        // modifier (e.g., "5")
+        /*
+            3. Otherwise, read a dice specification (e.g., "4d3") or flat
+            modifier (e.g., "5")
+        */
         else if (isalnum((unsigned char)*p))
         {
             int len = 0;
-            // Read until we hit whitespace, an operator, or the end of the
-            // string
+            /*
+                Read until we hit whitespace, an operator, or the end of the
+                string
+            */
             while (*p != '\0' && !isspace((unsigned char)*p) && *p != '+' &&
                    *p != '-')
             {
-                // Copy only while there is room, leaving space for the NUL.
-                // Anything longer than TOKEN_LEN - 1 is consumed but dropped.
+                /*
+                    Copy only while there is room, leaving space for the NUL.
+                    Anything longer than TOKEN_LEN - 1 is consumed but dropped.
+                */
                 if (len < TOKEN_LEN - 1)
                 {
                     tokens[count].value[len++] = *p;
@@ -258,12 +264,16 @@ void setup_split_screen(void)
     uint16_t top_pixels = 2 * GLYPH_HEIGHT;
     uint16_t bottom_pixels = 3 * GLYPH_HEIGHT;
     lcd_set_foreground(white);
-    // Horizontal rules: one under the header (y = 16) and one above the
-    // prompt area (y = 290), each full width and 1 pixel tall.
+    /*
+        Horizontal rules: one under the header (y = 16) and one above the
+        prompt area (y = 290), each full width and 1 pixel tall.
+    */
     lcd_solid_rectangle(white, 0, 290, 319, 1);
     lcd_solid_rectangle(white, 0, 16, 319, 1);
-    // Everything between the frozen regions scrolls; the top and bottom
-    // bands stay put.
+    /*
+        Everything between the frozen regions scrolls; the top and bottom
+        bands stay put.
+    */
     lcd_define_scrolling(top_pixels, bottom_pixels);
 
     // 2. Draw static header (row 0) and footer (MAX_ROW - 1)
@@ -275,9 +285,11 @@ void setup_split_screen(void)
     lcd_putstr(0, 0, topbar);
     lcd_set_bold(false);
     snprintf(topbar, sizeof(topbar), "(v%s)", PICO_PROGRAM_VERSION_STRING);
-    // Place the version just after the name. strlen(topbar) is the length of
-    // the version text, which is an approximation of the name's width that
-    // works as long as the two are of similar length.
+    /*
+        Place the version just after the name. strlen(topbar) is the length of
+        the version text, which is an approximation of the name's width that
+        works as long as the two are of similar length.
+    */
     lcd_putstr(strlen(topbar) + 1, 0, topbar);
     // The input prompt lives on the last text row.
     char bottombar[40];
@@ -295,11 +307,6 @@ void setup_split_screen(void)
 
     The area is cleared first, so turning verbose off leaves it blank. When
     verbose is on, a label is drawn right-aligned in the small font.
-
-    NOTE: status_start_column is only assigned when verbose is true. That is
-    harmless today because the label is only drawn in that case in practice,
-    but lcd_putstr() below is still called with an uninitialized column when
-    verbose is false. Initializing it would make that explicit.
 */
 void status_bar(char rollstring[64], bool verbose)
 {
@@ -307,7 +314,7 @@ void status_bar(char rollstring[64], bool verbose)
         Show whether we are in verbose mode.
     */
     char status_bar[64] = "";
-    int status_start_column;
+    int status_start_column = 0;
     lcd_erase_line(0, 19, 39); // clear out the status portion of the top bar
     if (verbose && (strcmp(rollstring, "verb") == 0))
     {
@@ -339,7 +346,6 @@ void status_bar(char rollstring[64], bool verbose)
               numeric total, a per-die breakdown (detail), and, for the
               expanded view, the generated text (generated)
     verbose   show the per-die breakdown beside the expression
-    expanded  in verbose mode, also show r->generated on its own line
 
     There are two layouts:
       * A single term such as "3d6": everything fits on one line (expression
@@ -348,7 +354,7 @@ void status_bar(char rollstring[64], bool verbose)
         is too long.
       * Multiple terms such as "2d6 + 4": one line per term, with the operator
         shown in front of every term but the first, and the total on a final
-        line of its own.
+        line of its own when in verbose mode.
 */
 static void display_roll_result(const RollResult *r, bool verbose,
                                 bool expanded)
@@ -358,8 +364,10 @@ static void display_roll_result(const RollResult *r, bool verbose,
     char total_formatted[40];           // the total as text, e.g. " = 14"
     int offset = 0;                     // current drawing column
 
-    // we need both calls to parse_dice_expression to get what we need
-    // for the verbose output.
+    /*
+        we need both calls to parse_dice_expression to get what we need
+        for the verbose output.
+    */
     int num_results =
         parse_dice_expression(r->detail, roll_results, MAX_TOKENS);
     int num_definitions =
@@ -392,18 +400,22 @@ static void display_roll_result(const RollResult *r, bool verbose,
 
             if (strlen(r->detail) <= narrow_space_left)
             {
-                // Case 1: detail fits in the normal font. Right-align it just
-                // left of the total.
+                /*
+                    Case 1: detail fits in the normal font. Right-align it just
+                    left of the total.
+                */
                 offset = NARROW_SCREEN -
                          (strlen(r->detail) + strlen(total_formatted));
                 lcd_putstr(offset, SCROLL_BOTTOM, r->detail);
             }
             else if (strlen(r->detail) <= NARROW_SCREEN)
             {
-                // Case 2: too wide for the gap in the normal font, but fits
-                // on the line in the small font. The offset is in small-font
-                // columns, so it is computed against WIDE_SCREEN. The extra
-                // 4 is a fudge factor so the detail clears the total.
+                /*
+                    Case 2: too wide for the gap in the normal font, but fits
+                    on the line in the small font. The offset is in small-font
+                    columns, so it is computed against WIDE_SCREEN. The extra
+                    4 is a fudge factor so the detail clears the total.
+                */
                 offset = WIDE_SCREEN -
                          (strlen(r->detail) + strlen(total_formatted) + 4);
                 lcd_set_font(&font_5x10);
@@ -412,10 +424,12 @@ static void display_roll_result(const RollResult *r, bool verbose,
             }
             else if (strlen(r->detail) > NARROW_SCREEN)
             {
-                // Case 3: very long detail. If it will not fit beside the
-                // expression even in the small font, scroll up first so it
-                // gets a line to itself below the expression, then draw it in
-                // the small font.
+                /*
+                    Case 3: very long detail. If it will not fit beside the
+                    expression even in the small font, scroll up first so it
+                    gets a line to itself below the expression, then draw it in
+                    the small font.
+                */
                 if (strlen(r->detail) > wide_space_left)
                 {
                     lcd_scroll_up();
@@ -425,13 +439,6 @@ static void display_roll_result(const RollResult *r, bool verbose,
                 lcd_set_font(&font_5x10);
                 lcd_putstr(offset, SCROLL_BOTTOM, r->detail);
                 lcd_set_font(&font_8x10);
-            }
-            if (expanded)
-            {
-                // Expanded mode: put the generated text on its own line,
-                // aligned with the detail.
-                lcd_scroll_up();
-                lcd_putstr(offset, SCROLL_BOTTOM, r->generated);
             }
         }
         // The total is always right-aligned in red on the last line drawn.
@@ -475,8 +482,10 @@ static void display_roll_result(const RollResult *r, bool verbose,
                 lcd_putstr(0, SCROLL_BOTTOM, roll);
                 if (verbose)
                 {
-                    // Matching per-term detail, right-aligned. Long details
-                    // drop to the small font so they still fit.
+                    /*
+                        Matching per-term detail, right-aligned. Long details
+                        drop to the small font so they still fit.
+                    */
                     lcd_set_foreground(mustard);
                     snprintf(detail, sizeof(detail), "%s %s",
                              roll_results[i - 1].value, roll_results[i].value);
@@ -495,10 +504,15 @@ static void display_roll_result(const RollResult *r, bool verbose,
                 }
                 if (i == num_definitions - 1) // last definition
                 {
-                    // After the final term, add a line for the total. The
-                    // extra scroll puts the total on its own row beneath the
-                    // last term.
-                    lcd_scroll_up();
+                    if (verbose)
+                    {
+                        /*
+                            After the final term, add a line for the total. The
+                            extra scroll puts the total on its own row beneath
+                            the last term.
+                        */
+                        lcd_scroll_up();
+                    }
                     offset = NARROW_SCREEN - strlen(total_formatted);
                     lcd_set_foreground(dusty_red);
                     lcd_putstr(offset, SCROLL_BOTTOM, total_formatted);
@@ -507,8 +521,10 @@ static void display_roll_result(const RollResult *r, bool verbose,
             }
             else
             {
-                // First term: no leading operator, so indent it by two spaces
-                // to line up with the "+ " / "- " prefixed lines below it.
+                /*
+                    First term: no leading operator, so indent it by two spaces
+                    to line up with the "+ " / "- " prefixed lines below it.
+                */
                 snprintf(roll, sizeof(roll), "  %s", roll_definitions[i].value);
                 lcd_putstr(0, SCROLL_BOTTOM, roll);
                 if (verbose)
@@ -555,17 +571,16 @@ int main()
     sb_write_lcd_backlight(255);
     setup_split_screen();
 
-    // NOTE: this local shadows the file-level SCROLL_BOTTOM constant with the
-    // same value. It is redundant and could be removed.
-    int SCROLL_BOTTOM = 26;
     bool expanded = false; // show the generated text under verbose output
     bool verbose = false;  // show per-die results
     char rollstring[64];   // the line the user typed
 
-    // Start with an empty history, seeded with one example roll so the
-    // history command has something to show.
+    /*
+        Start with an empty history, seeded with one example roll so the
+        history command has something to show.
+    */
     hrb_init(&hb);
-    hrb_push(&hb, "7d2 + 4d4kl2 - 5d6 + 8d8kh3 - 3");
+    hrb_push(&hb, "3d\% + 8d2 - 5d6kh3 - 4d4kl2");
 
     while (true)
     {
@@ -575,8 +590,10 @@ int main()
         lcd_erase_line(MAX_ROW - 1, 1, 39);
         lcd_erase_line(MAX_ROW - 1, 3, 39);
 
-        // read_line() handles typing and history navigation; it returns true
-        // when the user has submitted a line.
+        /*
+            read_line() handles typing and history navigation; it returns true
+            when the user has submitted a line.
+        */
         if (read_line(rollstring, sizeof(rollstring), &hb))
         {
             /*
@@ -589,16 +606,6 @@ int main()
             {
                 // reboot into BOOTSEL mode
                 reset_usb_boot(0, 0);
-            }
-            else if (strcmp(rollstring, "expanded") == 0)
-            {
-                // expanded turns verbose on/off as well
-                expanded = !expanded;
-                if (!verbose)
-                {
-                    verbose = !verbose;
-                }
-                continue;
             }
             else if (strcmp(rollstring, "bye") == 0 ||
                      strcmp(rollstring, "exit") == 0 ||
@@ -636,9 +643,11 @@ int main()
                      strcmp(rollstring, "verb") == 0 ||
                      strcmp(rollstring, "v") == 0)
             {
-                // Toggle verbose mode and refresh the header label. The
-                // typed text is passed along so "verb" can trigger the
-                // easter egg.
+                /*
+                    Toggle verbose mode and refresh the header label. The
+                    typed text is passed along so "verb" can trigger the
+                    easter egg.
+                */
                 verbose = !verbose;
                 status_bar(rollstring, verbose);
                 continue;
@@ -681,8 +690,10 @@ int main()
             }
             else
             {
-                // Invalid input: echo what was typed in green, then answer
-                // with a random sassy reply right-aligned in red.
+                /*
+                    Invalid input: echo what was typed in green, then answer
+                    with a random sassy reply right-aligned in red.                
+                */
                 lcd_set_foreground(spring_bouquet);
                 lcd_putstr(0, SCROLL_BOTTOM, rollstring);
                 char response[40];
@@ -696,8 +707,10 @@ int main()
                 lcd_scroll_up();
                 lcd_set_foreground(white);
             }
-            // Leave a gap line after each result and clear the prompt row for
-            // the next entry.
+            /*
+                Leave a gap line after each result and clear the prompt row for
+                the next entry.
+            */
             lcd_scroll_up();
             lcd_erase_line(MAX_ROW - 1, 1, 39);
         }
