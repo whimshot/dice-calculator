@@ -70,6 +70,7 @@ const uint8_t WIDE_SCREEN = 64;
 const uint8_t NARROW_SCREEN = 40;
 const uint8_t MAX_INLINE_DETAIL_LENGTH = 32;
 const uint8_t SCROLL_BOTTOM = 26;
+const uint8_t INPUT_START_COLUMN = 2;
 
 /*
     History Buffer
@@ -627,7 +628,8 @@ int main()
 {
     // Bring up the PicoCalc: LCD, keyboard, southbridge, and so on.
     picocalc_init();
-    lcd_enable_cursor(false);
+    lcd_enable_cursor(true);
+    lcd_move_cursor(INPUT_START_COLUMN, MAX_ROW - 1);
     // Full brightness for both the keyboard and the LCD backlights.
     sb_write_keyboard_backlight(255);
     sb_write_lcd_backlight(255);
@@ -689,6 +691,7 @@ int main()
                     passed instead.
                 */
                 lcd_erase_line(MAX_ROW - 1, 1, 39);
+                lcd_move_cursor(INPUT_START_COLUMN, MAX_ROW - 1);
                 char *saved;
                 lcd_screenshot(PICO_PROGRAM_NAME, saved, sizeof(saved));
                 continue;
@@ -711,6 +714,7 @@ int main()
                 */
                 verbose = !verbose;
                 status_bar(rollstring, verbose);
+                lcd_move_cursor(INPUT_START_COLUMN, MAX_ROW - 1);
                 continue;
             }
             else if (strcmp(rollstring, "history") == 0 ||
@@ -774,6 +778,7 @@ int main()
             */
             lcd_scroll_up();
             lcd_erase_line(MAX_ROW - 1, 1, 39);
+            lcd_move_cursor(INPUT_START_COLUMN, MAX_ROW - 1);
         }
     }
 }

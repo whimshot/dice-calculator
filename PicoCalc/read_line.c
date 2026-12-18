@@ -45,6 +45,7 @@ static void redraw_input(const char *s)
     // when a long line is replaced by a short one.
     lcd_erase_line(INPUT_ROW, 1, 38);
     lcd_putstr(INPUT_COLUMN, INPUT_ROW, s);
+    lcd_move_cursor(INPUT_COLUMN + strlen(s), INPUT_ROW);
 }
 
 /*
