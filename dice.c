@@ -87,7 +87,7 @@
  * and a missing entry would be zero (which would break roll_die).
  */
 const int die_sides[DIE_COUNT] = {
-    [COIN] = 2, [D2] = 2,   [D4] = 4,   [D6] = 6,   [D8] = 8,
+    [COIN] = 2,  [D4] = 4,   [D6] = 6,   [D8] = 8,
     [D10] = 10, [D12] = 12, [D16] = 16, [D20] = 20, [D100] = 100};
 
 /*
@@ -96,7 +96,7 @@ const int die_sides[DIE_COUNT] = {
  * so the whole table can live in flash instead of using precious RAM.
  */
 const char *const die_names[DIE_COUNT] = {
-    [COIN] = "coin", [D2] = "d2",    [D4] = "d4",   [D6] = "d6",
+    [COIN] = "coin",    [D4] = "d4",   [D6] = "d6",
     [D8] = "d8",     [D10] = "d10",  [D12] = "d12", [D16] = "d16",
     [D20] = "d20",   [D100] = "d100"};
 
