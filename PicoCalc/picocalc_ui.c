@@ -120,23 +120,17 @@ typedef struct
     Help screen contents. The final empty entry produces a blank line at the
     end of the listing.
 */
-static const Help help[] = {{"", "", ""},
-                            {"h", "help", "This text."},
-                            {"", "", ""},
-                            {"hist", "history", "Past rolls."},
-                            {"", "", ""},
-                            {"v", "verbose", "Verbose output."},
-                            {"", "", ""},
-                            {"scr", "screenshot", "Take a screenshot"},
-                            {"", "", ""},
-                            {"exit", "quit", "Exit to loader."},
-                            {"", "", ""},
-                            {"clr", "clear", "Clear screen"},
-                            {"", "", ""},
-                            {"", "dice options", "coin (c, d2), d4, d6,"},
-                            {"", "", "d8, d10, d12, d16,"},
-                            {"", "", "d20, d100 (d\%)"},
-                            {"", "", ""}};
+static const Help help[] = {
+    {"", "", ""},
+    {"h", "help", "This text."},
+    {"hist", "history", "Past rolls."},
+    {"v", "verbose", "Verbose output."},
+    {"scr", "screenshot", "Take a screenshot. Saved in /screenshots."},
+    {"exit/quit", "", "Exit to loader."},
+    {"cl", "clear", "Clear screen"},
+    {"", "dice options",
+     "coin (c, d2), d4, d6, d8, d10, d12, d16, d20, d100 (d\%)"},
+    {"", "", ""}};
 
 // Number of entries in the help table.
 #define PAIR_COUNT (sizeof(help) / sizeof(help[0]))
@@ -231,17 +225,66 @@ void help_screen(void)
     lcd_scroll_up();
     for (size_t i = 0; i < PAIR_COUNT; i++)
     {
-        lcd_set_foreground(white);
-        char command[16];
+        lcd_set_foreground(light_grey);
+        lcd_putstr(0, SCROLL_BOTTOM, help[i].command);
         if (strcmp(help[i].short_command, "\0") != 0)
         {
+            lcd_set_bold(true);
+            lcd_set_foreground(white);
             lcd_putstr(0, SCROLL_BOTTOM, help[i].short_command);
-            lcd_scroll_up();
+            lcd_set_bold(false);
         }
-        snprintf(command, sizeof(command), "%s", help[i].command);
-        lcd_putstr(0, SCROLL_BOTTOM, command);
         lcd_set_foreground(light_grey);
-        lcd_putstr(16, SCROLL_BOTTOM, help[i].explanation);
+        size_t max_len = 22;
+        size_t len = strlen(help[i].explanation);
+        size_t start = 0;
+        char explanation[24];
+
+        while (start < len)
+        {
+            // 1. Skip leading whitespace at the start of a new chunk
+            while (start < len &&
+                   isspace((unsigned char)help[i].explanation[start]))
+            {
+                start++;
+            }
+            if (start >= len)
+                break;
+
+            // 2. If the remaining string fits, take all of it
+            if (start + max_len >= len)
+            {
+                snprintf(explanation, sizeof(explanation), "%s",
+                         help[i].explanation + start);
+                lcd_putstr(16, SCROLL_BOTTOM, explanation);
+                lcd_scroll_up();
+                break;
+            }
+
+            // 3. Look backward from the max limit for a space
+            size_t end = start + max_len;
+            while (end > start &&
+                   !isspace((unsigned char)help[i].explanation[end]))
+            {
+                end--;
+            }
+
+            // 4. Fallback: if no space was found (word > max_len), hard-cut at
+            // max_len
+            if (end == start)
+            {
+                end = start + max_len;
+            }
+
+            // Print the chunk (or copy it into a buffer/array here)
+            snprintf(explanation, sizeof(explanation), "%.*s",
+                     (int)(end - start), help[i].explanation + start);
+            lcd_putstr(16, SCROLL_BOTTOM, explanation);
+            lcd_scroll_up();
+
+            // Move start pointer forward
+            start = end;
+        }
         lcd_scroll_up();
     }
     lcd_set_foreground(white);
@@ -650,8 +693,7 @@ int main()
                 lcd_screenshot(PICO_PROGRAM_NAME, saved, sizeof(saved));
                 continue;
             }
-            else if (strcmp(rollstring, "clr") == 0 ||
-                     strcmp(rollstring, "cls") == 0 ||
+            else if (strcmp(rollstring, "cl") == 0 ||
                      strcmp(rollstring, "clear") == 0)
             {
                 // Wipe the scrolling area.
