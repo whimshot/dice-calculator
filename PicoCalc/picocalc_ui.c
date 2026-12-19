@@ -382,7 +382,7 @@ void status_bar(char rollstring[64], bool verbose)
     if (verbose && (strcmp(rollstring, "verb") == 0))
     {
         // Gen X Easter Egg
-        strcpy(status_bar, "VERB! That's What's Happening!");
+        strcpy(status_bar, "That's What's Happening!");
         // Right-align: the small font gives 64 columns across the screen.
         status_start_column = 64 - strlen(status_bar);
         lcd_set_foreground(spring_bouquet);
