@@ -35,6 +35,8 @@
 #include "dice.h" // DieType, RollResult, MAX_DICE, DETAIL_LEN, roll()
 #include "read_line.h"
 
+#define SCREEN_HEIGHT 320
+#define SCREEN_WIDTH 320
 /*
     Flag shared with the keyboard/line-reading code. It is volatile because it
     may be set from an interrupt or from another driver's context. It is not
@@ -69,7 +71,7 @@ const uint16_t light_grey = RGB(200, 200, 200);
 const uint8_t WIDE_SCREEN = 64;
 const uint8_t NARROW_SCREEN = 40;
 const uint8_t MAX_INLINE_DETAIL_LENGTH = 32;
-const uint8_t SCROLL_BOTTOM = 26;
+const uint8_t SCROLL_BOTTOM = 28;
 const uint8_t INPUT_START_COLUMN = 2;
 
 /*
@@ -328,11 +330,14 @@ void setup_split_screen(void)
     uint16_t bottom_pixels = 3 * GLYPH_HEIGHT;
     lcd_set_foreground(white);
     /*
-        Horizontal rules: one under the header (y = 16) and one above the
-        prompt area (y = 290), each full width and 1 pixel tall.
+        Horizontal rules: one under the header (y = top_pixels)
+        and one above the prompt area (y = SCREEN_HEIGHT - bottom_pixels),
+        each full width and 1 pixel tall.
     */
-    lcd_solid_rectangle(white, 0, 290, 319, 1);
-    lcd_solid_rectangle(white, 0, 16, 319, 1);
+    uint8_t top_rule = top_pixels - 1;
+    lcd_solid_rectangle(white, 0, top_rule, 319, 1);
+    uint16_t bottom_rule = SCREEN_HEIGHT - bottom_pixels;
+    lcd_solid_rectangle(white, 0, bottom_rule, SCREEN_WIDTH, 1);
     /*
         Everything between the frozen regions scrolls; the top and bottom
         bands stay put.
@@ -378,7 +383,7 @@ void status_bar(char rollstring[64], bool verbose)
     */
     char status_bar[64] = "";
     int status_start_column = 0;
-    lcd_erase_line(0, 19, 39); // clear out the status portion of the top bar
+    lcd_erase_line(0, 19, 40); // clear out the status portion of the top bar
     if (verbose && (strcmp(rollstring, "verb") == 0))
     {
         // Gen X Easter Egg
@@ -419,8 +424,7 @@ void status_bar(char rollstring[64], bool verbose)
         shown in front of every term but the first, and the total on a final
         line of its own when in verbose mode.
 */
-static void display_roll_result(const RollResult *r, bool verbose,
-                                bool expanded)
+static void display_roll_result(const RollResult *r, bool verbose)
 {
     Token roll_definitions[MAX_TOKENS]; // tokens parsed from the expression
     Token roll_results[MAX_TOKENS];     // per-term results (see NOTE below)
@@ -552,7 +556,7 @@ static void display_roll_result(const RollResult *r, bool verbose,
                     lcd_set_foreground(mustard);
                     snprintf(detail, sizeof(detail), "%s %s",
                              roll_results[i - 1].value, roll_results[i].value);
-                    if (strlen(detail) > MAX_INLINE_DETAIL_LENGTH)
+                    if (strlen(detail) >= MAX_INLINE_DETAIL_LENGTH)
                     {
                         lcd_set_font(&font_5x10);
                         offset = WIDE_SCREEN - strlen(detail);
@@ -651,8 +655,9 @@ int main()
         // Clear the input buffer and the prompt area for the next line.
         memset(rollstring, 0, sizeof(rollstring));
 
-        lcd_erase_line(MAX_ROW - 1, 1, 39);
-        lcd_erase_line(MAX_ROW - 1, 3, 39);
+        lcd_erase_line(MAX_ROW - 1, 1, 40);
+        lcd_erase_line(MAX_ROW - 1, 3, 40);
+        lcd_move_cursor(INPUT_START_COLUMN, MAX_ROW - 1);
 
         /*
             read_line() handles typing and history navigation; it returns true
@@ -690,7 +695,7 @@ int main()
                     should point at a real buffer, with the buffer's size
                     passed instead.
                 */
-                lcd_erase_line(MAX_ROW - 1, 1, 39);
+                lcd_erase_line(MAX_ROW - 1, 1, 40);
                 lcd_move_cursor(INPUT_START_COLUMN, MAX_ROW - 1);
                 char *saved;
                 lcd_screenshot(PICO_PROGRAM_NAME, saved, sizeof(saved));
@@ -727,6 +732,7 @@ int main()
                      strcmp(rollstring, "h") == 0)
             {
                 help_screen();
+                lcd_move_cursor(INPUT_START_COLUMN, MAX_ROW - 1);
                 continue;
             }
 
@@ -748,10 +754,11 @@ int main()
                     hrb_push(&hb, rollstring);
 
                 // Draw the result, then clear the input state.
-                display_roll_result(&r, verbose, expanded);
+                display_roll_result(&r, verbose);
 
                 memset(rollstring, 0, sizeof(rollstring));
                 lcd_erase_line(MAX_ROW - 1, 1, 40);
+                lcd_move_cursor(INPUT_START_COLUMN, MAX_ROW - 1);
             }
             else
             {

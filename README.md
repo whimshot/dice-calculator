@@ -6,7 +6,7 @@ written in C for the [ClockworkPi](https://www.clockworkpi.com/)
 [Raspberry Pi](https://www.raspberrypi.com/)
 [Pico](https://www.raspberrypi.com/products/raspberry-pi-pico-2/).
 
-![Simple Dice Roll Calculator screen shot](images/screenshot.bmp)
+![Simple Dice Roll Calculator screen shot](images/DiceCalc-001.bmp)
 
 ```text
 4d6kh3+2   ->   D6[5,2,6,3]kh3 + 2 = 16
@@ -50,7 +50,7 @@ Anything else (`d7`, `d30`, ...) is a parse error, not a surprise result. A coin
 
 ### 1.2. Limits
 
-- Up to **100 dice** per term (`MAX_DICE`).
+- Up to **12 dice** per term (`MAX_DICE`).
 - Numbers above 100000 are rejected.
 - The breakdown string is capped at 128 bytes (`DETAIL_LEN`) and is silently truncated if an expression is longer. The total is unaffected.
 
