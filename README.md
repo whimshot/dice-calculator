@@ -1,207 +1,298 @@
 # A (not always so simple) Dice Roll Calculator
 
-A small, dependency-light parser and roller for standard RPG dice notation,
-written in C for the [ClockworkPi](https://www.clockworkpi.com/)
-[PicoCalc](https://www.clockworkpi.com/picocalc) powered by a
-[Raspberry Pi](https://www.raspberrypi.com/)
-[Pico](https://www.raspberrypi.com/products/raspberry-pi-pico-2/).
+A small, dependency-light dice roller for the
+[ClockworkPi](https://www.clockworkpi.com/)
+[PicoCalc](https://www.clockworkpi.com/picocalc) and the
+[Adafruit MacroPad RP2040](https://www.adafruit.com/product/5128), written in C
+on the [Raspberry Pi Pico SDK](https://github.com/raspberrypi/pico-sdk).
 
 ![Simple Dice Roll Calculator screen shot](images/DiceCalc-001.bmp)
 
+**Current** Format
+
 ```text
-4d6kh3+2   ->   D6[5,2,6,3]kh3 + 2 = 16
+4d6 - 2d4  ->   18 - 5 = 13
 ```
 
-It returns both the total and a readable breakdown of every die rolled.
+**Future** Format
 
-## 1. Supported notation
+```text
+(4d6dl1 + 2) * 2 - 1d4   ->   ((10) + 2) * 2 - (4) = 20
+```
 
-| Syntax       | Meaning                                              |
-|--------------|------------------------------------------------------|
-| `d20`        | One twenty-sided die (the count defaults to 1)       |
-| `2d6`        | Two six-sided dice, summed                           |
-| `d%`         | Percentile die, same as `d100`                       |
-| `c` & `coin` | Coin flip, same as `d2`                              |
-| `4d6kh3`     | Roll 4d6, keep the highest 3                         |
-| `2d20kl1`    | Roll 2d20, keep the lowest 1                         |
-| `4d6kh`      | A bare `kh` / `kl` keeps 1 die                       |
-| `3`          | Plain numbers work as constants                      |
-| `2d6+3`      | Terms can be chained with `+` and `-`                |
-| `1d8+1d6-2`  | Any mix of dice and constants                        |
+You type an arithmetic expression with dice in it, and you get the total plus
+the expanded expression that shows what was rolled.
 
-Whitespace is ignored. The `d` and `k` can be upper or lower case, but the `h` / `l` after `k` must be lowercase.
+- [1. Project status](#1-project-status)
+- [2. Dice notation](#2-dice-notation)
+  - [2.1. Dice terms](#21-dice-terms)
+  - [2.2. Examples](#22-examples)
+  - [2.3. Limits and errors](#23-limits-and-errors)
+  - [2.4. Legacy `roll()` notation](#24-legacy-roll-notation)
+- [3. Using the evaluator from C](#3-using-the-evaluator-from-c)
+- [4. Hardware targets](#4-hardware-targets)
+  - [4.1. PicoCalc](#41-picocalc)
+  - [4.2. MacroPad RP2040](#42-macropad-rp2040)
+- [5. Building](#5-building)
+  - [5.1. Prerequisites](#51-prerequisites)
+  - [5.2. Configure and build](#52-configure-and-build)
+- [6. Host tests](#6-host-tests)
+- [7. Releases](#7-releases)
+- [8. Repository layout](#8-repository-layout)
+- [9. Third-party code](#9-third-party-code)
+- [10. Ideas for extending it](#10-ideas-for-extending-it)
 
-### 1.1. Supported dice
+## 1. Project status
 
-Only dice defined in the `DieType` table are accepted:
+The project is moving from a hand-written parser to a new evaluator:
 
-| Name   | Sides |
-|--------|-------|
-| `COIN` | 2     |
-| `D4`   | 4     |
-| `D6`   | 6     |
-| `D8`   | 8     |
-| `D10`  | 10    |
-| `D12`  | 12    |
-| `D20`  | 20    |
-| `D100` | 100   |
+| Module                        | Role                                                                                 |
+|-------------------------------|--------------------------------------------------------------------------------------|
+| `dice_expr.c` / `dice_expr.h` | **New.** Full notation, arithmetic via tinyexpr. See [`dice_expr.md`](dice_expr.md). |
+| `dice.c` / `dice.h`           | **Legacy.** The original parser: `+`/`-` only, `kh`/`kl`, `RollResult` breakdown.    |
 
-Anything else (`d7`, `d30`, ...) is a parse error, not a surprise result. A coin flip is `d2`, shown as `COIN[1]` or `COIN[2]`.
+Both are compiled into the firmware. At the moment the PicoCalc and MacroPad
+front ends still call the legacy `roll()`; `dice_eval()` is built in and covered
+by the host tests, but is not wired into the user interfaces yet. Everything in
+[section 2](#2-dice-notation) describes `dice_eval()`. The legacy notation is
+summarised in [section 2.4](#24-legacy-roll-notation).
 
-### 1.2. Limits
+## 2. Dice notation
 
-- Up to **12 dice** per term (`MAX_DICE`).
-- Numbers above 100000 are rejected.
-- The breakdown string is capped at 128 bytes (`DETAIL_LEN`) and is silently truncated if an expression is longer. The total is unaffected.
+`dice_eval()` finds each dice term, rolls it, replaces it with the result in
+parentheses, and hands the rest to [tinyexpr](https://github.com/codeplea/tinyexpr).
+Anything tinyexpr understands works around dice: parentheses, `+ - * / ^ %`,
+`floor()`, `sqrt()`, and so on.
 
-## 2. Usage
+Notation is case-insensitive and follows Roll20, Foundry and Avrae conventions.
+
+### 2.1. Dice terms
+
+| Syntax                     | Meaning                                              | Example           |
+|----------------------------|------------------------------------------------------|-------------------|
+| `NdS`                      | Roll N dice with S sides (N defaults to 1)           | `3d6`, `d20`      |
+| `d%`                       | Percentile die (`d100`)                              | `d%`              |
+| `NdF`                      | Fudge dice: each die is -1, 0 or +1                  | `4dF`             |
+| `khN` / `klN`              | Keep the highest / lowest N dice                     | `2d20kh1`         |
+| `dhN` / `dlN`              | Drop the highest / lowest N dice                     | `4d6dl1`          |
+| `!`                        | Explode on the maximum face                          | `3d6!`            |
+| `!COND`                    | Explode on a condition                               | `3d6!>5`          |
+| `!!`                       | Compounding explode                                  | `3d6!!`           |
+| `!p`                       | Penetrating explode (each extra roll reduced by 1)   | `3d6!p`           |
+| `rCOND`                    | Reroll while the condition matches                   | `4d6r1`, `4d6r<=2`|
+| `roCOND`                   | Reroll once only                                     | `4d6ro1`          |
+| `miN` / `maN`              | Clamp each die to a minimum / maximum                | `4d6mi2`, `3d8ma6`|
+| `>N` `>=N` `<N` `<=N` `=N` | Count successes                                      | `8d10>=7`         |
+| `fCOND`                    | Failures subtract from the success count             | `8d10>6f1`        |
+
+A **COND** is an optional comparator (`<`, `<=`, `>`, `>=`, `=`) followed by a
+number; a bare number means "equals", so `r1` is `r=1`. Modifiers can be written
+in any order, but each kind may appear once per term.
+
+Inside a term the order is always: reroll, explode, clamp, keep/drop, then sum
+(or count successes).
+
+### 2.2. Examples
+
+| Input                      | What it does                                         |
+|----------------------------|------------------------------------------------------|
+| `d20 + 5`                  | One d20 plus 5                                       |
+| `4d6dl1`                   | Ability score: roll 4d6, drop the lowest             |
+| `2d20kh1 + 4`              | Advantage                                            |
+| `8d10>=7`                  | Number of dice showing 7 or more                     |
+| `8d10>6f1`                 | Successes on 7+, each 1 subtracts one                |
+| `3d6!!p>5`                 | Compounding, penetrating explosions, count 6 and up  |
+| `(2d6)*2 - floor(1d4/2)`   | Arithmetic around dice                               |
+| `sqrt(16) + 1d1`           | tinyexpr functions work too                          |
+
+### 2.3. Limits and errors
+
+| Constant       | Default | Purpose                                      |
+|----------------|---------|----------------------------------------------|
+| `MAX_DICE`     | 100     | Dice per term                                |
+| `MAX_SIDES`    | 1000    | Sides per die                                |
+| `MAX_EXPLODE`  | 100     | Extra rolls from explosions per term         |
+| `MAX_REROLL`   | 100     | Reroll attempts per die                      |
+| `MAX_TERM_LEN` | 48      | Longest dice term, in characters             |
+
+Errors come back as a `dice_status_t`: `DICE_ERR_SYNTAX`, `DICE_ERR_RANGE`,
+`DICE_ERR_LOOP` (a condition that matches every face, like `1d6r<=6`),
+`DICE_ERR_OVERFLOW` and `DICE_ERR_EXPR`. The full notation rules, gotchas and
+error table live in [`dice_expr.md`](dice_expr.md).
+
+### 2.4. Legacy `roll()` notation
+
+The legacy parser in `dice.c` is what the front ends use today.
+
+- `NdS`, `d%`, `c` / `coin` (a d2), `kh` / `kl` with an optional count, and
+  integer constants.
+- Terms are chained with `+` and `-` only, left to right. No `*`, `/`,
+  parentheses or unary minus.
+- Only dice in the `DieType` table are accepted: `COIN`, `D4`, `D6`, `D8`,
+  `D10`, `D12`, `D16`, `D20` and `D100`. Anything else (`d7`) is a parse error.
+- Up to 12 dice per term (`MAX_DICE`), numbers up to 100000.
+- `roll()` returns `1` on success and `0` on a parse error, and fills in a
+  `RollResult` (`total`, `detail`, `rollstring`, `generated`, `base`).
+
+## 3. Using the evaluator from C
 
 ```c
-RollResult r;
-if (roll("4d6kh3+2", &r))
-    printf("%s = %d\n", r.detail, r.total);
+#include "dice_expr.h"
+
+double result;
+char   expanded[128];
+
+dice_status_t s = dice_eval("4d6kh3+2", &result, expanded, sizeof expanded);
+if (s == DICE_OK)
+    printf("%s = %g\n", expanded, result);        // (12)+2 = 14
 else
-    printf("parse error\n");
+    printf("error: %s\n", dice_status_str(s));
 ```
 
-`roll()` returns `1` on success and `0` on a parse error. On error, `r.total` is left untouched, so check the return value before reading it.
+- `expanded` is optional; pass `NULL` to skip it.
+- On error `result` is left untouched.
+- `dice_eval()` is **not reentrant**. It uses static working storage because the
+  default Pico stack is too small for the dice pool, so don't call it from two
+  cores at once.
+- Randomness comes from `get_rand_32()` with rejection sampling, so there is no
+  modulo bias.
 
-```c
-typedef struct {
-    int  total;               // final numeric result
-    char detail[DETAIL_LEN];  // e.g. "D6[4,2] + 3"
-} RollResult;
+## 4. Hardware targets
+
+### 4.1. PicoCalc
+
+Runs on a Raspberry Pi Pico 2 (or Pimoroni Pico Plus 2 / Plus 2 W) in the
+PicoCalc. Type an expression on the keyboard and press Enter; the result is drawn
+on the 320x320 LCD.
+
+| Command                  | What it does                                       |
+|--------------------------|----------------------------------------------------|
+| `h`, `help`              | Show the help text                                 |
+| `hist`, `history`        | Show past rolls                                    |
+| `v`, `verb`, `verbose`   | Toggle verbose output                              |
+| `scr`, `screenshot`      | Save a screenshot to `/screenshots` on the SD card |
+| `cl`, `clear`            | Clear the screen                                   |
+| `bs`, `bootsel`          | Reboot into BOOTSEL mode                           |
+| `exit`, `quit`, `bye`    | Exit to the loader                                 |
+
+Line editing: Left and Right move the cursor, Backspace deletes, and Up and Down
+walk through the history of earlier lines (empty lines and immediate repeats are
+not stored).
+
+### 4.2. MacroPad RP2040
+
+Runs on the Adafruit MacroPad RP2040 with its 128x64 OLED. One key per die
+selects the die type, the rotary encoder sets how many dice to roll, and a
+dedicated roll key (index 10 in `MacroPad/macropad.c`) rolls them. The result is
+shown on the OLED and the key LEDs light as keys are pressed.
+
+## 5. Building
+
+### 5.1. Prerequisites
+
+- [Pico SDK](https://github.com/raspberrypi/pico-sdk) (the project is set up for
+  2.3.1), with `PICO_SDK_PATH` set, or the Raspberry Pi Pico VS Code extension.
+- `cmake` 3.13+ and the `arm-none-eabi` GCC toolchain.
+- The git submodules:
+
+```sh
+git clone --recurse-submodules <repo-url>
+# or, in an existing checkout:
+git submodule update --init --recursive
 ```
 
-## 3. Building
+The submodules are `external/u8g2`, `external/picocalc-text-starter` and
+`external/picocalc-extras`. tinyexpr, tiny-regex-c and `picocalc_shell.h` are
+vendored in `external/`.
 
-The code depends on `pico_stdlib` and `pico_rand`. A minimal `CMakeLists.txt`:
+### 5.2. Configure and build
 
-```cmake
-cmake_minimum_required(VERSION 3.13)
+The board you pass as `PICO_BOARD` picks the front end:
 
-# Set your board before including the SDK, e.g. pico2, pico2_w, pico_w
-# set(PICO_BOARD pico2)
+| `PICO_BOARD`                          | Target    |
+|---------------------------------------|-----------|
+| `pico2`, `pico2_w`                    | PicoCalc  |
+| `pimoroni_pico_plus2_rp2350`, `pimoroni_pico_plus2_w_rp2350` | PicoCalc |
+| `adafruit_macropad_rp2040`            | MacroPad  |
 
-include(pico_sdk_import.cmake)
-project(dice C CXX ASM)
-pico_sdk_init()
-
-add_executable(dice dice.c)
-target_link_libraries(dice pico_stdlib pico_rand)
-
-# Send printf over USB serial
-pico_enable_stdio_usb(dice 1)
-pico_enable_stdio_uart(dice 0)
-
-pico_add_extra_outputs(dice)
-```
-
-Then:
+The default is `pimoroni_pico_plus2_w_rp2350`.
 
 ```sh
 mkdir build && cd build
-cmake ..
-make
+cmake -DPICO_BOARD=pico2 ..        # or adafruit_macropad_rp2040, ...
+make -j
 ```
 
-Copy the resulting `dice.uf2` to the board while it is in BOOTSEL mode, and open the USB serial port to see the output.
+This produces `DiceCalc.uf2`. Hold BOOTSEL while connecting the board (on the
+PicoCalc, the `bootsel` command also works), then copy the `.uf2` to the drive
+that appears. USB serial is enabled and UART output is off.
 
-## 4. How it works
+Notes:
 
-The parser is a small recursive-descent parser. Each grammar rule below maps to one function: `expression` is `roll()`, `term` is `term()`, and `number` is `number()`.
+- The firmware is built with `PICO_STACK_SIZE=0x1000`.
+- The PicoCalc build uses `lcd.patch` against the PicoCalc text-starter
+  drivers' `lcd.c` (fixes for scroll-region blitting). Apply it inside
+  `external/picocalc-text-starter` if your checkout does not already have it.
 
-### 4.1. Grammar
+## 6. Host tests
 
-EBNF notation: `[ ]` optional, `{ }` zero or more, `|` alternative.
+`tests/test.c` runs sample expressions, error cases and 200,000-roll statistical
+checks (for example, `4d6dl1` should average about 12.24 and `1d6!` about 4.2).
+It builds on a normal PC with no Pico SDK, using a seeded generator so runs are
+repeatable:
 
-```ebnf
-expression = term { addop term } ws ;
-addop      = ws ( "+" | "-" ) ;
-
-term       = ws ( dice | constant ) ;
-constant   = number ;
-
-dice       = [ count ] dieletter sides [ keep ] ;
-count      = number ;
-dieletter  = "d" | "D" ;
-sides      = ( ws number ) | "%" ;
-keep       = ( "k" | "K" ) ( "h" | "l" ) [ number ] ;
-
-number     = digit { digit } ;
-digit      = "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" ;
-ws         = { " " | "\t" | "\n" | "\v" | "\f" | "\r" } ;
+```sh
+cd tests
+gcc -DDICE_HOST_TEST -I.. -I../external/tinyexpr -I../external/tiny-regex-c \
+    test.c ../dice_expr.c ../external/tiny-regex-c/re.c \
+    ../external/tinyexpr/tinyexpr.c -lm -o dtest
+./dtest
 ```
 
-### 4.2. Semantics
+The last line should be `all good`. `-DDICE_HOST_TEST` swaps the Pico RNG for a
+deterministic xorshift generator, so never define it in a firmware build.
 
-| Rule             | Meaning                                                                      |
-|------------------|------------------------------------------------------------------------------|
-| `constant`       | Its own value.                                                               |
-| `dice`           | Roll `count` dice (default 1) of the given size, then sum them (see `keep`). |
-| `keep`           |                                                                              |
-| `k`eep `h`ighest | `kh K` sums the highest `K` dice.                                            |
-| `k`eep `l`owest  | `kl K` sums the lowest `K` dice.                                             |
-| Rols to `K`eep   | `K` defaults to 1 and is clamped to `count`. `K` = 0 sums nothing.           |
-| `sides` `%`      | Shorthand for 100, so `d%` is `d100`.                                        |
-| `expression`     | Terms are added or subtracted strictly left to right.                        |
+## 7. Releases
 
-### 4.3. Whitespace and case
+Publishing a GitHub release runs `.github/workflows/release.yml`. It builds
+firmware for `adafruit_macropad_rp2040`, `pico2` and
+`pimoroni_pico_plus2_rp2350`, and attaches each `.uf2` to the release named with
+the tag and board, for example `DiceCalc-v1.0.20-pico2.uf2`. Bump the version in
+`CMakeLists.txt` (`pico_set_program_version`) before tagging.
 
-- Whitespace is allowed before a term, around `+` and `-`, and at the end of the expression.
-- Whitespace is also allowed between the `d` and a numeric side count, so `2d 6` is legal.
-- Whitespace is **not** allowed between the count and the `d` (`2 d6`), before `%`, before `k` (`d6 kh`), or between `kh`/`kl` and its number (`kh 3`).
-- `d` and `k` may be upper or lower case. The `h` / `l` after `k` must be lower case.
+## 8. Repository layout
 
-### 4.4. Constraints
+```text
+dice_expr.c/.h      New evaluator (tiny-regex-c + tinyexpr)
+dice_expr.md        Full notation and API reference for dice_expr
+dice.c/.h           Legacy parser and roller
+PicoCalc/           PicoCalc UI, line editor (read_line) and history ring buffer
+MacroPad/           MacroPad UI, die icons, WS2812 PIO program
+tests/test.c        Host-side tests for dice_expr
+external/           tinyexpr, tiny-regex-c, picocalc-shell, plus submodules
+images/             Screenshots
+THOUGHTS.md         Design notes
+lcd.patch           Patch for the PicoCalc LCD driver
+CMakeLists.txt      Pico SDK build for both targets
+```
 
-These are parse errors:
+## 9. Third-party code
 
-- Any number above 100000.
-- A dice count of 0 or more than `MAX_DICE` (100).
-- A side count that is not in the `DieType` table, such as `d7`.
-- Characters left over after the expression, such as the `x` in `3d6x`.
+- [tinyexpr](https://github.com/codeplea/tinyexpr), Zlib license.
+- [tiny-regex-c](https://github.com/kokke/tiny-regex-c)
+- [u8g2](https://github.com/olikraus/u8g2) for the MacroPad OLED.
+- [picocalc-shell](https://github.com/BlairLeduc/picocalc-shell): only
+  `picocalc_shell.h`, taken under the MIT licence (see
+  `external/picocalc-shell/README.md`).
+- PicoCalc drivers from `picocalc-text-starter` and `picocalc-extras`.
 
-### 4.5. Examples
+Check each project's repository for its license terms before redistributing.
 
-| Input                  | Result                                           |
-|------------------------|--------------------------------------------------|
-| $\text{d}20$           | Valid: one $\text{d}20$                          |
-| $2\text{d}6 + 3$       | Valid                                            |
-| $4\text{D}6\text{Kh}3$ | Valid (`D` and `K` may be upper case)            |
-| $4\text{d}6\text{kh}$  | Valid: keeps the single highest die              |
-| $2\text{d }6$          | Valid (whitespace after `d` is allowed)          |
-| d%                     | Valid: same as `d100`                            |
-| $0\text{d}6$           | Error: count must be at least 1                  |
-| $\text{d}7$            | Error: no such die                               |
-| $2 \text{d}6$          | Error: whitespace before `d`                     |
-| $4\text{d}6\text{KH}3$ | Error: `H` must be lower case                    |
-| $3\text{d}6\text{x}$   | Error: trailing character                        |
-| $-1\text{d}6$          | Error: no unary minus                            |
+## 10. Ideas for extending it
 
-### 4.6. How the pieces fit together
-
-- `term()` parses one dice roll or constant, rolls the dice, and sums them. For `kh`/`kl` it sorts a copy of the rolls and sums the top or bottom `K`.
-- `roll()` evaluates the `+`/`-` chain left to right and rejects trailing garbage such as `3d6x`.
-- A reverse lookup (`die_from_sides`) maps the number after `d` to a `DieType`, which is how unsupported dice get rejected.
-- Randomness comes from `get_rand_32()`. `roll_die()` uses rejection sampling over the full 32-bit range, so there is no modulo bias.
-
-## 5. Adding a die
-
-Add an entry to the `DieType` enum (before `DIE_COUNT`) and to both the `die_sides` and `die_names` tables. The parser picks it up automatically.
-
-## 6. Notes
-
-- The parser keeps its state in file-level statics, so it is **not re-entrant**. Don't call `roll()` from two cores or threads at once.
-- Evaluation is strictly left to right; there is no `*`, `/`, or parentheses.
-
-## 7. Ideas for extending it
-
-- Drop modifiers (`dl`, `dh`)
-- Exploding dice (`!`), with a depth cap
-- Rerolls (`r`) and success counting (`>`)
-- Multiplication and parentheses via an extra `factor` level in the grammar
-- ~~Aliases like *coin* or *c* for *d2*~~
+- Wire `dice_eval()` into the PicoCalc and MacroPad front ends and retire
+  `dice.c`.
+- Bring back the `c` / `coin` aliases in the new evaluator.
 - Use individual rolls to generate an integer of the form
-  $(d_k \ldots d_3 d_2 d_1)_n$ where $n$ = die sides. $3\text{d}6$ would
-  generate a 3 digit integer of base 6.
+  $(d_k \ldots d_3 d_2 d_1)_n$ where $n$ is the number of die sides, so `3d6`
+  would produce a 3-digit base-6 integer. See `THOUGHTS.md`.

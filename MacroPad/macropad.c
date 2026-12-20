@@ -370,10 +370,10 @@ static void set_encoder_position(int p)
 // Layout (128x64, 6x10 font):
 //
 //   +---------------------------------+
-//   | [1 ] [2 ] [3 ] |  Encoder       |
-//   | [4 ] [5 ] [6 ] |  SW: down      |
-//   | [7 ] [8 ] [9 ] |  Raw:-12       |
-//   | [+ ] [0 ] [- ] |  Det:-3        |
+//   | [1 ] [2 ] [3 ] | 1coin          |
+//   | [4 ] [5 ] [6 ] |                |
+//   | [7 ] [8 ] [9 ] |                |
+//   | [+ ] [0 ] [- ] | Sum: 0         |
 //   +---------------------------------+
 //
 //   left  : 3 columns x 4 rows of key boxes (filled box = pressed)
