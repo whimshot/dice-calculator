@@ -2,6 +2,7 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include "dice_expr.h"
 void dice_seed(uint32_t s);
 
@@ -31,11 +32,11 @@ static void stats(const char *e, int n, double lo, double hi)
 }
 int main(void)
 {
-    dice_seed(12345);
+    dice_seed(time(NULL));
     puts("--- samples ---");
     const char *ok[] = {"2d6+3", "d%", "4dF+2", "8d10>6f1", "3d6>3!", "4d6r1mi2dl1",
         "5 - 2d6", "(2d6)*2 - floor(1d4/2)", "2d6%3", "2d20kh1ma15 + 4", "4D6DL1",
-        "3d6!!p>5", "sqrt(16)+1d1", "10", NULL};
+        "3d6!!p>5", "sqrt(16)+1d1", "sqrt(4d6)+2d4", "(4d4!)^(2d6)", "10", NULL};
     for (int i = 0; ok[i]; i++) show(ok[i]);
     puts("--- errors ---");
     const char *bad[] = {"4d6k1", "4d6kh9", "4d6dl4", "1d6r<=6", "1d1!", "1d6mi5ma2", "4d6f1",
