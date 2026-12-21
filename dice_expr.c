@@ -487,7 +487,7 @@ dice_status_t dice_eval(const char *input, double *result,
     static char local[256];     /* fallback when the caller passes no buffer   */
     static re_t pat;            /* compiled once, reused on every call         */
     char  *buf = expanded ? expanded : local;
-    size_t cap = expanded ? expanded_len : sizeof local;
+    size_t cap = expanded ? expanded_len : sizeof(local);
     size_t len = 0;
 
     if (cap == 0) return DICE_ERR_OVERFLOW;

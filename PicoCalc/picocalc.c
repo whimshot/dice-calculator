@@ -33,10 +33,11 @@
 
 #include "PicoCalc/history.h"
 #include "dice.h" // DieType, RollResult, MAX_DICE, DETAIL_LEN, roll()
+#include "dice_expr.h"
 #include "read_line.h"
+#include "help.h"
+#include "picocalc.h"
 
-#define SCREEN_HEIGHT 320
-#define SCREEN_WIDTH 320
 /*
     Flag shared with the keyboard/line-reading code. It is volatile because it
     may be set from an interrupt or from another driver's context. It is not
@@ -72,6 +73,7 @@ const uint8_t WIDE_SCREEN = 64;
 const uint8_t NARROW_SCREEN = 40;
 const uint8_t MAX_INLINE_DETAIL_LENGTH = 32;
 const uint8_t SCROLL_BOTTOM = 28;
+const uint8_t SCROLL_TOP = 2;
 const uint8_t INPUT_START_COLUMN = 2;
 
 /*
@@ -109,34 +111,11 @@ typedef struct
     int is_operator; // 1 for "+" / "-", 0 for a dice spec or flat modifier
 } Token;
 
-/*
-    One line of the help screen: the command name(s) and what it does.
-*/
 typedef struct
 {
-    const char *short_command;
-    const char *command;
-    const char *explanation;
-} Help;
-
-/*
-    Help screen contents. The final empty entry produces a blank line at the
-    end of the listing.
-*/
-static const Help help[] = {
-    {"", "", ""},
-    {"h", "help", "This text."},
-    {"hist", "history", "Past rolls."},
-    {"v", "verbose", "Verbose output."},
-    {"scr", "screenshot", "Take a screenshot. Saved in /screenshots."},
-    {"exit/quit", "", "Exit to loader."},
-    {"cl", "clear", "Clear screen"},
-    {"", "dice options",
-     "coin (c, d2), d4, d6, d8, d10, d12, d16, d20, d100 (d\%)"},
-    {"", "", ""}};
-
-// Number of entries in the help table.
-#define PAIR_COUNT (sizeof(help) / sizeof(help[0]))
+    char value[TOKEN_LEN];
+    int is_operator; // 1 for "+" / "-", 0 for a dice spec or flat modifier
+} EquationParts;
 
 /*
     Split a dice expression into tokens.
@@ -168,7 +147,7 @@ int parse_dice_expression(const char *expr, Token *tokens, int max_tokens)
         }
 
         // 2. Check for operators (+ or -)
-        if (*p == '+' || *p == '-')
+        if (*p == '+' || *p == '-' || *p == '*' || *p == '/')
         {
             // An operator is a one-character token.
             tokens[count].value[0] = *p;
@@ -181,7 +160,7 @@ int parse_dice_expression(const char *expr, Token *tokens, int max_tokens)
             3. Otherwise, read a dice specification (e.g., "4d3") or flat
             modifier (e.g., "5")
         */
-        else if (isalnum((unsigned char)*p))
+        else if (!isspace((unsigned char)*p))
         {
             int len = 0;
             /*
@@ -189,7 +168,7 @@ int parse_dice_expression(const char *expr, Token *tokens, int max_tokens)
                 string
             */
             while (*p != '\0' && !isspace((unsigned char)*p) && *p != '+' &&
-                   *p != '-')
+                   *p != '-' && *p != '*' && *p != '/')
             {
                 /*
                     Copy only while there is room, leaving space for the NUL.
@@ -213,84 +192,6 @@ int parse_dice_expression(const char *expr, Token *tokens, int max_tokens)
     }
 
     return count;
-}
-
-/*
-    Print the help table into the scrolling area.
-
-    Each entry is drawn on the bottom scroll row (the command in column 0, the
-    explanation in column 16) and then the region is scrolled up one line to
-    make room for the next entry.
-*/
-void help_screen(void)
-{
-    // Scroll once first to leave a blank separator line above the help text.
-    lcd_scroll_up();
-    for (size_t i = 0; i < PAIR_COUNT; i++)
-    {
-        lcd_set_foreground(light_grey);
-        lcd_putstr(0, SCROLL_BOTTOM, help[i].command);
-        if (strcmp(help[i].short_command, "\0") != 0)
-        {
-            lcd_set_bold(true);
-            lcd_set_foreground(white);
-            lcd_putstr(0, SCROLL_BOTTOM, help[i].short_command);
-            lcd_set_bold(false);
-        }
-        lcd_set_foreground(light_grey);
-        size_t max_len = 22;
-        size_t len = strlen(help[i].explanation);
-        size_t start = 0;
-        char explanation[24];
-
-        while (start < len)
-        {
-            // 1. Skip leading whitespace at the start of a new chunk
-            while (start < len &&
-                   isspace((unsigned char)help[i].explanation[start]))
-            {
-                start++;
-            }
-            if (start >= len)
-                break;
-
-            // 2. If the remaining string fits, take all of it
-            if (start + max_len >= len)
-            {
-                snprintf(explanation, sizeof(explanation), "%s",
-                         help[i].explanation + start);
-                lcd_putstr(16, SCROLL_BOTTOM, explanation);
-                lcd_scroll_up();
-                break;
-            }
-
-            // 3. Look backward from the max limit for a space
-            size_t end = start + max_len;
-            while (end > start &&
-                   !isspace((unsigned char)help[i].explanation[end]))
-            {
-                end--;
-            }
-
-            // 4. Fallback: if no space was found (word > max_len), hard-cut at
-            // max_len
-            if (end == start)
-            {
-                end = start + max_len;
-            }
-
-            // Print the chunk (or copy it into a buffer/array here)
-            snprintf(explanation, sizeof(explanation), "%.*s",
-                     (int)(end - start), help[i].explanation + start);
-            lcd_putstr(16, SCROLL_BOTTOM, explanation);
-            lcd_scroll_up();
-
-            // Move start pointer forward
-            start = end;
-        }
-        lcd_scroll_up();
-    }
-    lcd_set_foreground(white);
 }
 
 /*
@@ -334,7 +235,7 @@ void setup_split_screen(void)
         and one above the prompt area (y = SCREEN_HEIGHT - bottom_pixels),
         each full width and 1 pixel tall.
     */
-    uint8_t top_rule = top_pixels - 1;
+    uint8_t top_rule = top_pixels - 10;
     lcd_solid_rectangle(white, 0, top_rule, 319, 1);
     uint16_t bottom_rule = SCREEN_HEIGHT - bottom_pixels;
     lcd_solid_rectangle(white, 0, bottom_rule, SCREEN_WIDTH, 1);
@@ -621,6 +522,93 @@ static void display_roll_result(const RollResult *r, bool verbose)
     lcd_set_foreground(white);
 }
 
+static void display(char rollstring[64], double result, char expanded[128],
+                    bool verbose)
+{
+    Token roll_parts[MAX_TOKENS];     // tokens parsed from the expression
+    Token expanded_parts[MAX_TOKENS]; // per-term results (see NOTE below)
+    char total[40];                   // the total as text, e.g. " = 14"
+    uint8_t offset = 0;
+    int num_expanded_parts =
+        parse_dice_expression(expanded, expanded_parts, MAX_TOKENS);
+    int num_roll_parts =
+        parse_dice_expression(rollstring, roll_parts, MAX_TOKENS);
+    if (result - (int)result == 0)
+        snprintf(total, sizeof(total), "= %d", (int)result);
+    else
+        snprintf(total, sizeof(total), "= %g", result);
+
+    if ((strlen(rollstring) + strlen(expanded) + strlen(total)) <
+        NARROW_SCREEN - 1)
+    {
+        lcd_set_foreground(spring_bouquet);
+        lcd_putstr(offset, SCROLL_BOTTOM, rollstring);
+        if (verbose)
+        {
+            offset = NARROW_SCREEN - (strlen(expanded) + strlen(total) + 1);
+            lcd_set_foreground(mustard);
+            lcd_putstr(offset, SCROLL_BOTTOM, expanded);
+        }
+        lcd_set_foreground(dusty_red);
+        offset = NARROW_SCREEN - strlen(total);
+        lcd_putstr(offset, SCROLL_BOTTOM, total);
+    }
+    else
+    {
+        for (int i = 0; i < num_roll_parts; i += 2)
+        {
+            char roll_part[16];
+            char expanded_part[16];
+            offset = 0;
+            if (i == 0)
+            {
+                lcd_set_foreground(spring_bouquet);
+                snprintf(roll_part, sizeof(roll_part), "%-2s%s", "",
+                         roll_parts[i].value);
+                lcd_putstr(offset, SCROLL_BOTTOM, roll_part);
+                if (verbose)
+                {
+                    lcd_set_foreground(mustard);
+                    snprintf(expanded_part, sizeof(expanded_part), "%-2s%s", "",
+                             expanded_parts[i].value);
+                    offset = NARROW_SCREEN - strlen(expanded_part);
+                    lcd_putstr(offset, SCROLL_BOTTOM, expanded_part);
+                }
+            }
+            else
+            {
+                lcd_scroll_up();
+                lcd_set_foreground(spring_bouquet);
+                snprintf(roll_part, sizeof(roll_part), "%-2s%s",
+                         roll_parts[i - 1].value, roll_parts[i].value);
+                lcd_putstr(offset, SCROLL_BOTTOM, roll_part);
+                if (verbose)
+                {
+                    lcd_set_foreground(mustard);
+                    snprintf(expanded_part, sizeof(expanded_part), "%-2s%s",
+                             expanded_parts[i - 1].value,
+                             expanded_parts[i].value);
+                    offset = NARROW_SCREEN - strlen(expanded_part);
+                    lcd_putstr(offset, SCROLL_BOTTOM, expanded_part);
+                }
+            }
+        }
+        if (verbose)
+            lcd_scroll_up();
+        lcd_set_foreground(dusty_red);
+        offset = NARROW_SCREEN - strlen(total);
+        lcd_putstr(offset, SCROLL_BOTTOM, total);
+    }
+    // if (verbose)
+    // {
+    //     lcd_scroll_up();
+    //     lcd_set_foreground(mustard);
+    //     lcd_putstr(offset, SCROLL_BOTTOM, expanded);
+    // }
+    lcd_set_foreground(white);
+    lcd_scroll_up();
+}
+
 /*
     Program entry point.
 
@@ -735,6 +723,20 @@ int main()
                 lcd_move_cursor(INPUT_START_COLUMN, MAX_ROW - 1);
                 continue;
             }
+            else if (strcmp(rollstring, "func") == 0)
+            {
+                func_screen();
+                lcd_scroll_clear();
+                lcd_move_cursor(INPUT_START_COLUMN, MAX_ROW - 1);
+                continue;
+            }
+            else if (strcmp(rollstring, "dice") == 0)
+            {
+                dice_screen();
+                lcd_scroll_clear();
+                lcd_move_cursor(INPUT_START_COLUMN, MAX_ROW - 1);
+                continue;
+            }
 
             /*
                 Not a command, so try to evaluate it as a dice expression.
@@ -742,8 +744,17 @@ int main()
                 the text is not a valid expression.
             */
             RollResult r;
+            double result;
+            char expanded[128];
 
-            if (roll(rollstring, &r))
+            dice_status_t s =
+                dice_eval(rollstring, &result, expanded, sizeof(expanded));
+            if (s == DICE_OK)
+            //     printf("%s = %g\n", expanded, result); // (12)+2 = 14
+            // else
+            //     printf("error: %s\n", dice_status_str(s));
+
+            // if (roll(rollstring, &r))
             {
                 // Skip empty lines, and skip repeats of the most recent entry.
                 char newest[MAX_STRING_LEN];
@@ -754,31 +765,32 @@ int main()
                     hrb_push(&hb, rollstring);
 
                 // Draw the result, then clear the input state.
-                display_roll_result(&r, verbose);
-
+                // display_roll_result(&r, verbose);
+                display(rollstring, result, expanded, verbose);
                 memset(rollstring, 0, sizeof(rollstring));
                 lcd_erase_line(MAX_ROW - 1, 1, 40);
                 lcd_move_cursor(INPUT_START_COLUMN, MAX_ROW - 1);
             }
-            else
-            {
-                /*
-                    Invalid input: echo what was typed in green, then answer
-                    with a random sassy reply right-aligned in red.
-                */
-                lcd_set_foreground(spring_bouquet);
-                lcd_putstr(0, SCROLL_BOTTOM, rollstring);
-                char response[40];
-                int selection =
-                    get_rand_32() % (sizeof(responses) / sizeof(responses[0]));
-                snprintf(response, sizeof(response), "%s",
-                         responses[selection]);
-                int offset = 40 - strlen(response);
-                lcd_set_foreground(dusty_red);
-                lcd_putstr(offset, SCROLL_BOTTOM, response);
-                lcd_scroll_up();
-                lcd_set_foreground(white);
-            }
+            // else
+            // {
+            //     /*
+            //         Invalid input: echo what was typed in green, then answer
+            //         with a random sassy reply right-aligned in red.
+            //     */
+            //     lcd_set_foreground(spring_bouquet);
+            //     lcd_putstr(0, SCROLL_BOTTOM, rollstring);
+            //     char response[40];
+            //     int selection =
+            //         get_rand_32() % (sizeof(responses) /
+            //         sizeof(responses[0]));
+            //     snprintf(response, sizeof(response), "%s",
+            //              responses[selection]);
+            //     int offset = 40 - strlen(response);
+            //     lcd_set_foreground(dusty_red);
+            //     lcd_putstr(offset, SCROLL_BOTTOM, response);
+            //     lcd_scroll_up();
+            //     lcd_set_foreground(white);
+            // }
             /*
                 Leave a gap line after each result and clear the prompt row for
                 the next entry.

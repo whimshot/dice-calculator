@@ -8,20 +8,45 @@ on the [Raspberry Pi Pico SDK](https://github.com/raspberrypi/pico-sdk).
 
 ![Simple Dice Roll Calculator screen shot](images/DiceCalc-001.bmp)
 
-**Current** Format
+**Simplified *(Original)*** Format
 
-```text
-4d6 - 2d4  ->   18 - 5 = 13
-```
+$4\text{d}6 - 2\text{d}4$
 
-**Future** Format
+![Simplified Format 4d6-2d4](images/4d6-2d4.png)
 
-```text
-(4d6dl1 + 2) * 2 - 1d4   ->   ((10) + 2) * 2 - (4) = 20
-```
+$$
+4\text{d}6 - 2\text{d}4  \stackrel{\text{roll}}{\rightarrow} 8 - 3 = 5
+$$
+
+**Complex *(Fancy)*** Format
+
+Rolls like this $4\text{d}6\text{dl}1 + 2 * 2 - 1\text{d}4$ are now possible.
+
+![Complex Format 4d6dl1 + 2 * 2 - 1d4](images/4d6dl1.png)
+
+$$
+(4\text{d}6\text{dl}1 + 2) * 2 - 1\text{d}4 \stackrel{\text{roll}}{\rightarrow} ((12) + 2) * 2 - (3)
+\stackrel{\text{tinyexpr}}{=} 13
+$$
+
+Or this sqrt(8d%) * ln(5d8)
+
+![Square Root - Natural Log sqrt(8d%) * ln(5d8)](images/sqrt.png)
+
+$$
+\sqrt{8\text{d}\\%} * \ln(5\text{d}8) \stackrel{\text{roll}}{\rightarrow} \sqrt{342} * \ln(18) \stackrel{\text{tinyexpr}}{=} 43.4523
+$$
+
+or even this ncr(4d6, 3d4) *(combinations of n choose r or nCr)*
+
+![Combinations sample image](images/ncr.png)
+
+$$
+\binom{4\text{d}6}{3\text{d}4} \stackrel{\text{roll}}{\rightarrow} \binom{15}{9} \stackrel{\text{tinyexpr}}{=} 5005
+$$
 
 You type an arithmetic expression with dice in it, and you get the total plus
-the expanded expression that shows what was rolled.
+the expanded expression (in verbose mode) that shows what was rolled.
 
 - [1. Project status](#1-project-status)
 - [2. Dice notation](#2-dice-notation)
@@ -41,6 +66,7 @@ the expanded expression that shows what was rolled.
 - [8. Repository layout](#8-repository-layout)
 - [9. Third-party code](#9-third-party-code)
 - [10. Ideas for extending it](#10-ideas-for-extending-it)
+- [11. License](#11-license)
 
 ## 1. Project status
 
@@ -296,3 +322,13 @@ Check each project's repository for its license terms before redistributing.
 - Use individual rolls to generate an integer of the form
   $(d_k \ldots d_3 d_2 d_1)_n$ where $n$ is the number of die sides, so `3d6`
   would produce a 3-digit base-6 integer. See `THOUGHTS.md`.
+
+## 11. License
+
+[![CC BY-NC-SA 4.0][cc-by-nc-sa-image]][cc-by-nc-sa]
+
+This work is licensed under a
+[Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International License][cc-by-nc-sa].
+
+[cc-by-nc-sa]: https://creativecommons.org/licenses/by-nc-sa/4.0/
+[cc-by-nc-sa-image]: https://licensebuttons.net/l/by-nc-sa/4.0/88x31.png

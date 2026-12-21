@@ -1,0 +1,407 @@
+/*
+    help_screens.c - the help and math function screens.
+
+    help_screen() prints the list of commands once.
+    func_screen() shows a math function reference that scrolls one function
+    at a time with the Up and Down keys. Esc leaves it.
+
+    Both screens put names in column 0 and word-wrapped explanations in
+    column 16. New text appears by scrolling the LCD's scroll area, which
+    frees a row at the top or bottom, and then drawing into that row.
+*/
+
+#include <ctype.h>   // isspace()
+#include <stdbool.h> // bool
+#include <stddef.h>  // size_t
+#include <stdint.h>  // uint8_t
+#include <stdio.h>   // snprintf()
+#include <string.h>  // strlen(), strcmp()
+
+#include "external/picocalc-text-starter/drivers/keyboard.h"
+#include "picocalc.h"
+
+#define FUNC_WIDTH 28 // characters per wrapped explanation line
+#define MAX_LINES 128 // capacity of the wrapped function listing
+#define VISIBLE_ROWS (SCROLL_BOTTOM - SCROLL_TOP + 1)
+#define EXP_COL 12
+
+/*
+    One line of the help screen: the command name(s) and what it does.
+*/
+typedef struct
+{
+    const char *short_command;
+    const char *command;
+    const char *explanation;
+} Help;
+
+/*
+    Help screen contents, printed in order.
+
+    command is drawn first in grey, then short_command is drawn over it in
+    bold white. That highlights the shortcut, e.g. the "h" in "help".
+    The empty first and last entries add spacing around the listing.
+*/
+static const Help help[] = {
+    {"", "", ""},
+    {"cl", "clear", "Clear screen"},
+    {"dice", "", "List of terms used in dice definitins." },
+    {"exit/quit", "", "Exit to loader."},
+    {"func", "function", "List of math functions."},
+    {"h", "help", "This text."},
+    {"hist", "history", "Past rolls."},
+    {"scr", "screenshot", "Take a screenshot. Saved in /screenshots."},
+    {"v", "verbose", "Verbose output."},
+    {"", "", ""}};
+
+// Number of entries in the help table.
+#define HELP_COUNT (sizeof(help) / sizeof(help[0]))
+
+/*
+    One entry of the function screen: the function and what it does.
+*/
+typedef struct
+{
+    const char *term;
+    const char *explanation;
+} HelpText;
+
+/*
+    Function screen contents, shown in this order.
+
+    To add a function, add a line here. Wrapping and scrolling adapt by
+    themselves, but check that MAX_LINES is still big enough.
+*/
+// clang-format off
+static const HelpText func[] = {
+    {"abs(x)", "Returns the absolute value of x."},
+    {"acos(x)", "Returns the arc cosine of x."},
+    {"asin(x)", "Returns the arc sine of x."},
+    {"atan(x)", "Returns the arc tangent of x."},
+    {"atan2(y, x)", "Returns the two-argument arc tangent of y/x, using the signs of both arguments to determine the correct quadrant."},
+    {"ceil(x)", "Rounds x upward to the smallest integer value not less than x."},
+    {"cos(x)", "Returns the cosine of x."},
+    {"cosh(x)", "Returns the hyperbolic cosine of x."},
+    {"exp(x)", "Returns Euler's number (e) raised to the power of x (e^x)."},
+    {"floor(x)", "Rounds x downward to the largest integer value not greater than x."},
+    {"ln(x)", "Returns the natural logarithm (base e) of x."},
+    {"log(x)", "Returns the base-10 logarithm of x."},
+    {"log10(x)", "Returns the base-10 logarithm of x."},
+    {"pow(x, y)", "Returns x raised to the power of y (x^y)."},
+    {"sin(x)", "Returns the sine of x."},
+    {"sinh(x)", "Returns the hyperbolic sine of x."},
+    {"sqrt(x)", "Returns the square root of x."},
+    {"tan(x)", "Returns the tangent of x."},
+    {"tanh(x)", "Returns the hyperbolic tangent of x."},
+    {"fac(x)",  "Calculates the factorial of x."},
+    {"ncr(n, r)", "Calculates the number of combinations (nCr)."},
+    {"npr(n, r)", "Calculates the number of permutations (nPr)."},
+};
+// clang-format on
+
+#define FUNC_COUNT (sizeof(func) / sizeof(func[0]))
+
+static const HelpText dice_term[] = {
+    {"NdS", "Roll N dice with S sides (N defaults to 1) ex.	3d6, d20"},
+    {"d%", "Percentile die (d100) ex. d%"},
+    {"NdF", "Fudge dice: each die is -1, 0 or +1 ex.4dF"},
+    {"khN / klN", "Keep the highest / lowest N dice ex. 2d20kh1"},
+    {"dhN / dlN", "Drop the highest / lowest N dice ex. 4d6dl1"},
+    {"!", "Explode on the maximum face ex. 3d6!"},
+    {"!COND", "Explode on a condition ex. 3d6!>5"},
+    {"!!", "Compounding explode ex. 3d6!!"},
+    {"!p", "Penetrating explode (each extra roll reduced by 1) ex. 3d6!p"},
+    {"rCOND", "Reroll while the condition matches ex. 4d6r1, 4d6r<=2"},
+    {"roCOND", "Reroll once only ex. 4d6ro1"},
+    {"miN / maN", "Clamp each die to a minimum / maximum ex. 4d6mi2, 3d8ma6"},
+    {">N <N =N", "Count successes, also >= and <= ex. 8d10>=7"},
+    {"fCOND", "Failures subtract from the success count ex. 8d10>6f1"}};
+
+#define TERM_COUNT (sizeof(dice_term) / sizeof(dice_term[0]))
+
+/*
+    One screen row of the wrapped function listing.
+
+    text points into the original explanation string instead of holding a
+    copy, so it is not null-terminated at the end of the row. Always use
+    it together with len.
+*/
+typedef struct
+{
+    const char *name; // only set on an entry's first line
+    const char *text; // NULL for a blank line
+    size_t len;
+} Line;
+
+static Line lines[MAX_LINES];
+static size_t line_count = 0;
+
+/*
+    Find the next row of word-wrapped text.
+
+    s      where to start looking
+    width  most characters allowed on a row
+    len    receives the length of the row that was found
+
+    Returns a pointer to the row's first character, or NULL when only
+    whitespace is left. Breaks happen only at whitespace, so a word longer
+    than width is returned whole.
+
+    Call it again with (returned pointer + len) to get the following row.
+*/
+static const char *next_chunk(const char *s, size_t width, size_t *len)
+{
+    while (isspace((unsigned char)*s))
+        s++;
+    if (!*s)
+        return NULL;
+
+    size_t end = 0;
+    for (;;)
+    {
+        size_t i = end;
+        while (isspace((unsigned char)s[i]))
+            i++;
+        if (!s[i])
+            break; // no more words
+        while (s[i] && !isspace((unsigned char)s[i]))
+            i++;
+        if (end && i > width)
+            break; // next word won't fit
+        end = i;
+    }
+
+    *len = end;
+    return s;
+}
+
+/*
+    Print the help table into the scrolling area.
+
+    Each row is drawn at the bottom of the area and then scrolled up to make
+    room for the next. A blank row follows every entry.
+*/
+void help_screen(void)
+{
+    // Scroll once first to leave a blank separator line above the help text.
+    lcd_scroll_up();
+    for (size_t i = 0; i < HELP_COUNT; i++)
+    {
+        lcd_set_foreground(light_grey);
+        lcd_putstr(0, SCROLL_BOTTOM, help[i].command);
+        if (strcmp(help[i].short_command, "") != 0)
+        {
+            lcd_set_bold(true);
+            lcd_set_foreground(white);
+            lcd_putstr(0, SCROLL_BOTTOM, help[i].short_command);
+            lcd_set_bold(false);
+        }
+        lcd_set_foreground(light_grey);
+
+        const char *p = help[i].explanation;
+        size_t len;
+        while ((p = next_chunk(p, FUNC_WIDTH, &len)) != NULL)
+        {
+            // Copy the row out so that it is null-terminated. buf holds 40
+            // characters, so anything longer is cut off.
+            char buf[41];
+            snprintf(buf, sizeof(buf), "%.*s", (int)len, p);
+            lcd_putstr(EXP_COL, SCROLL_BOTTOM, buf);
+            lcd_scroll_up();
+            p += len;
+        }
+        lcd_scroll_up(); // blank row between entries
+    }
+    lcd_set_foreground(white);
+}
+
+/*
+    Wrap every function entry into the lines[] array.
+
+    Each entry becomes one or more text rows followed by a blank row. Only
+    its first row carries the name, which is also how the scrolling code
+    recognizes where an entry starts.
+
+    Rows beyond MAX_LINES are silently dropped.
+*/
+static void build_lines(const HelpText *help_text, size_t count)
+{
+    line_count = 0;
+    for (size_t i = 0; i < count; i++)
+    {
+        // name is set to NULL after the first row so it is stored only once
+        const char *name = help_text[i].term;
+        const char *p = help_text[i].explanation;
+        size_t len;
+
+        while (line_count < MAX_LINES &&
+               (p = next_chunk(p, FUNC_WIDTH, &len)) != NULL)
+        {
+            lines[line_count++] = (Line){name, p, len};
+            name = NULL;
+            p += len;
+        }
+
+        if (line_count < MAX_LINES)
+            lines[line_count++] = (Line){NULL, NULL, 0}; // blank separator
+    }
+}
+
+/*
+    Draw lines[index] on the given screen row.
+
+    The row must already be empty (just exposed by a scroll), because only
+    the name and text are drawn and nothing is erased first.
+*/
+static void draw_line(size_t index, int row)
+{
+    const Line *line = &lines[index];
+
+    if (line->name)
+    {
+        lcd_set_bold(true);
+        lcd_set_foreground(white);
+        lcd_putstr(0, row, line->name);
+        lcd_set_bold(false);
+    }
+
+    if (line->text)
+    {
+        char buf[41];
+        snprintf(buf, sizeof(buf), "%.*s", (int)line->len, line->text);
+        lcd_set_foreground(light_grey);
+        lcd_putstr(EXP_COL, row, buf);
+    }
+}
+
+/*
+    Redraw the scroll area starting at lines[top], showing only the entries
+    that fit completely. Any rows left over stay blank.
+*/
+static void draw_page(size_t top, size_t rows)
+{
+    // end = the blank separator after the last entry that fits
+    size_t end = top;
+    for (size_t i = top; i < line_count && i <= top + rows; i++)
+    {
+        if (!lines[i].text)
+            end = i;
+    }
+
+    // Each scroll pushes an old row off the top and exposes a new bottom row
+    for (size_t i = top; i < top + rows; i++)
+    {
+        lcd_scroll_up();
+        if (i < end)
+            draw_line(i, SCROLL_BOTTOM);
+    }
+}
+
+/*
+    Show the function listing. Up/Down move one function at a time,
+    Esc leaves the screen.
+*/
+void func_screen(void)
+{
+    lcd_erase_line(MAX_ROW - 1, 1, 40);
+    lcd_putstr(2, MAX_ROW - 1, "ESC to return. UP/DOWN to scroll.");
+    lcd_enable_cursor(false);
+    // Wrap the text once, up front
+    build_lines(func, FUNC_COUNT); // in func_screen
+
+    size_t rows = VISIBLE_ROWS;
+    size_t top = 0;
+
+    draw_page(top, rows);
+
+    // Handle keys until Esc is pressed. Other keys are ignored.
+    bool scrolling = true;
+    while (scrolling)
+    {
+        switch ((uint8_t)keyboard_get_key())
+        {
+        case KEY_UP:
+            if (top > 0)
+            {
+                // Step back to the previous row that has a name
+                do
+                {
+                    top--;
+                } while (top > 0 && !lines[top].name);
+                draw_page(top, rows);
+            }
+            break;
+        case KEY_DOWN:
+            // line_count - 1 skips the final blank separator
+            if (top + rows < line_count - 1)
+            {
+                // Step forward to the next row that has a name
+                do
+                {
+                    top++;
+                } while (top < line_count && !lines[top].name);
+                draw_page(top, rows);
+            }
+            break;
+        case KEY_ESC:
+            scrolling = false;
+            break;
+        }
+    }
+    lcd_enable_cursor(true);
+    lcd_set_foreground(white);
+}
+
+/*
+    Show the function listing. Up/Down move one function at a time,
+    Esc leaves the screen.
+*/
+void dice_screen(void)
+{
+    lcd_erase_line(MAX_ROW - 1, 1, 40);
+    lcd_putstr(2, MAX_ROW - 1, "ESC to return. UP/DOWN to scroll.");
+    lcd_enable_cursor(false);
+    // Wrap the text once, up front
+    build_lines(dice_term, TERM_COUNT); // in dice_screen
+    size_t rows = VISIBLE_ROWS;
+    size_t top = 0;
+
+    draw_page(top, rows);
+
+    // Handle keys until Esc is pressed. Other keys are ignored.
+    bool scrolling = true;
+    while (scrolling)
+    {
+        switch ((uint8_t)keyboard_get_key())
+        {
+        case KEY_UP:
+            if (top > 0)
+            {
+                // Step back to the previous row that has a name
+                do
+                {
+                    top--;
+                } while (top > 0 && !lines[top].name);
+                draw_page(top, rows);
+            }
+            break;
+        case KEY_DOWN:
+            // line_count - 1 skips the final blank separator
+            if (top + rows < line_count - 1)
+            {
+                // Step forward to the next row that has a name
+                do
+                {
+                    top++;
+                } while (top < line_count && !lines[top].name);
+                draw_page(top, rows);
+            }
+            break;
+        case KEY_ESC:
+            scrolling = false;
+            break;
+        }
+    }
+    lcd_enable_cursor(true);
+    lcd_set_foreground(white);
+}

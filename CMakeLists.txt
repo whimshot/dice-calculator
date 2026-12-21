@@ -52,8 +52,9 @@ set(TINY_REGEX_C_SOURCE_FILES
 )
 
 set(PICOCALC_UI_SOURCE_FILES
-    PicoCalc/picocalc_ui.c 
+    PicoCalc/picocalc.c 
     PicoCalc/read_line.c
+    PicoCalc/help.c
     PicoCalc/history.c
 )
 
@@ -142,7 +143,7 @@ add_library(fatfs STATIC
 target_include_directories(fatfs PUBLIC ${FATFS_DIR})
 
 pico_set_program_name(DiceCalc "DiceCalc")
-pico_set_program_version(DiceCalc "1.0.20")
+pico_set_program_version(DiceCalc "2.0.0")
 
 target_compile_definitions(DiceCalc PRIVATE PICO_STACK_SIZE=0x1000)
 
