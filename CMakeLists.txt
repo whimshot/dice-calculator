@@ -36,7 +36,6 @@ project(DiceCalc C CXX ASM)
 pico_sdk_init()
 
 set(DICE_SOURCE_FILES
-    dice.c
     dice_expr.c
     dice_expr.h
 )
