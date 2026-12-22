@@ -30,22 +30,22 @@
 */
 typedef struct
 {
-    const char *short_command;
-    const char *command;
+    const char *short_term;
+    const char *term;
     const char *explanation;
 } Help;
 
 /*
     Help screen contents, printed in order.
 
-    command is drawn first in grey, then short_command is drawn over it in
+    command is drawn first in grey, then short_term is drawn over it in
     bold white. That highlights the shortcut, e.g. the "h" in "help".
     The empty first and last entries add spacing around the listing.
 */
 static const Help help[] = {
     {"", "", ""},
     {"cl", "clear", "Clear screen"},
-    {"dice", "", "List of terms used in dice definitins." },
+    {"dice", "", "List of terms used in dice definitins."},
     {"exit/quit", "", "Exit to loader."},
     {"func", "function", "List of math functions."},
     {"h", "help", "This text."},
@@ -187,15 +187,15 @@ void help_screen(void)
     lcd_scroll_up();
     for (size_t i = 0; i < HELP_COUNT; i++)
     {
-        lcd_set_foreground(light_grey);
-        lcd_putstr(0, SCROLL_BOTTOM, help[i].command);
-        if (strcmp(help[i].short_command, "") != 0)
+        lcd_set_foreground(white);
+        lcd_set_bold(true);
+        lcd_putstr(0, SCROLL_BOTTOM, help[i].term);
+        if (strcmp(help[i].short_term, "") != 0)
         {
-            lcd_set_bold(true);
-            lcd_set_foreground(white);
-            lcd_putstr(0, SCROLL_BOTTOM, help[i].short_command);
-            lcd_set_bold(false);
+            lcd_set_foreground(spring_bouquet);
+            lcd_putstr(0, SCROLL_BOTTOM, help[i].short_term);
         }
+        lcd_set_bold(false);
         lcd_set_foreground(light_grey);
 
         const char *p = help[i].explanation;
