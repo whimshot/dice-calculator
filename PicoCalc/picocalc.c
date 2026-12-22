@@ -709,6 +709,7 @@ int main()
             else if (strcmp(rollstring, "help") == 0 ||
                      strcmp(rollstring, "h") == 0)
             {
+                lcd_scroll_clear();
                 help_screen();
                 lcd_move_cursor(INPUT_START_COLUMN, MAX_ROW - 1);
                 continue;
@@ -779,8 +780,10 @@ int main()
                 lcd_set_foreground(dusty_red);
                 lcd_putstr(offset, SCROLL_BOTTOM, response);
                 lcd_scroll_up();
+                offset = NARROW_SCREEN - strlen(dice_status_str(s));
                 lcd_putstr(offset, SCROLL_BOTTOM, dice_status_str(s));
                 lcd_set_foreground(white);
+                lcd_scroll_up();
             }
             /*
                 Leave a gap line after each result and clear the prompt row for
