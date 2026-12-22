@@ -34,9 +34,9 @@
 #include "PicoCalc/history.h"
 #include "dice.h" // DieType, RollResult, MAX_DICE, DETAIL_LEN, roll()
 #include "dice_expr.h"
-#include "read_line.h"
 #include "help.h"
 #include "picocalc.h"
+#include "read_line.h"
 
 /*
     Flag shared with the keyboard/line-reading code. It is volatile because it
@@ -599,12 +599,6 @@ static void display(char rollstring[64], double result, char expanded[128],
         offset = NARROW_SCREEN - strlen(total);
         lcd_putstr(offset, SCROLL_BOTTOM, total);
     }
-    // if (verbose)
-    // {
-    //     lcd_scroll_up();
-    //     lcd_set_foreground(mustard);
-    //     lcd_putstr(offset, SCROLL_BOTTOM, expanded);
-    // }
     lcd_set_foreground(white);
     lcd_scroll_up();
 }
@@ -677,11 +671,6 @@ int main()
                 /*
                     Clear out the command line before taking
                     the screenshot.
-
-                    NOTE: saved is an uninitialized pointer and sizeof(saved)
-                    is the size of the pointer (4 bytes), not of a buffer. It
-                    should point at a real buffer, with the buffer's size
-                    passed instead.
                 */
                 lcd_erase_line(MAX_ROW - 1, 1, 40);
                 lcd_move_cursor(INPUT_START_COLUMN, MAX_ROW - 1);
@@ -690,6 +679,7 @@ int main()
                 continue;
             }
             else if (strcmp(rollstring, "cl") == 0 ||
+                     strcmp(rollstring, "clr") == 0 ||
                      strcmp(rollstring, "clear") == 0)
             {
                 // Wipe the scrolling area.
@@ -723,14 +713,19 @@ int main()
                 lcd_move_cursor(INPUT_START_COLUMN, MAX_ROW - 1);
                 continue;
             }
-            else if (strcmp(rollstring, "func") == 0)
+            else if (strcmp(rollstring, "func") == 0 ||
+                     strcmp(rollstring, "function") == 0 ||
+                     strcmp(rollstring, "functions") == 0)
             {
                 func_screen();
                 lcd_scroll_clear();
                 lcd_move_cursor(INPUT_START_COLUMN, MAX_ROW - 1);
                 continue;
             }
-            else if (strcmp(rollstring, "dice") == 0)
+            else if (strcmp(rollstring, "dice terms") == 0 ||
+                     strcmp(rollstring, "dice") == 0 ||
+                     strcmp(rollstring, "term") == 0 ||
+                     strcmp(rollstring, "terms") == 0)
             {
                 dice_screen();
                 lcd_scroll_clear();
@@ -750,11 +745,6 @@ int main()
             dice_status_t s =
                 dice_eval(rollstring, &result, expanded, sizeof(expanded));
             if (s == DICE_OK)
-            //     printf("%s = %g\n", expanded, result); // (12)+2 = 14
-            // else
-            //     printf("error: %s\n", dice_status_str(s));
-
-            // if (roll(rollstring, &r))
             {
                 // Skip empty lines, and skip repeats of the most recent entry.
                 char newest[MAX_STRING_LEN];
@@ -771,26 +761,27 @@ int main()
                 lcd_erase_line(MAX_ROW - 1, 1, 40);
                 lcd_move_cursor(INPUT_START_COLUMN, MAX_ROW - 1);
             }
-            // else
-            // {
-            //     /*
-            //         Invalid input: echo what was typed in green, then answer
-            //         with a random sassy reply right-aligned in red.
-            //     */
-            //     lcd_set_foreground(spring_bouquet);
-            //     lcd_putstr(0, SCROLL_BOTTOM, rollstring);
-            //     char response[40];
-            //     int selection =
-            //         get_rand_32() % (sizeof(responses) /
-            //         sizeof(responses[0]));
-            //     snprintf(response, sizeof(response), "%s",
-            //              responses[selection]);
-            //     int offset = 40 - strlen(response);
-            //     lcd_set_foreground(dusty_red);
-            //     lcd_putstr(offset, SCROLL_BOTTOM, response);
-            //     lcd_scroll_up();
-            //     lcd_set_foreground(white);
-            // }
+            else
+            {
+                /*
+                    Invalid input: echo what was typed in green, then answer
+                    with a random sassy reply right-aligned in red.
+                */
+                lcd_set_foreground(spring_bouquet);
+                lcd_putstr(0, SCROLL_BOTTOM, rollstring);
+                char response[40];
+                int selection =
+                    get_rand_32() % (sizeof(responses) /
+                    sizeof(responses[0]));
+                snprintf(response, sizeof(response), "%s",
+                         responses[selection]);
+                int offset = 40 - strlen(response);
+                lcd_set_foreground(dusty_red);
+                lcd_putstr(offset, SCROLL_BOTTOM, response);
+                lcd_scroll_up();
+                lcd_putstr(offset, SCROLL_BOTTOM, dice_status_str(s));
+                lcd_set_foreground(white);
+            }
             /*
                 Leave a gap line after each result and clear the prompt row for
                 the next entry.

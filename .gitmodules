@@ -7,3 +7,12 @@
 [submodule "external/picocalc-extras"]
 	path = external/picocalc-extras
 	url = https://github.com/ctorkildson-netizen/picocalc-extras.git
+[submodule "external/picocalc-shell"]
+	path = external/picocalc-shell
+	url = https://github.com/BlairLeduc/picocalc-shell.git
+[submodule "external/tinyexpr"]
+	path = external/tinyexpr
+	url = https://github.com/codeplea/tinyexpr.git
+[submodule "external/tiny-regex-c"]
+	path = external/tiny-regex-c
+	url = https://github.com/kokke/tiny-regex-c.git

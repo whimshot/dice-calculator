@@ -166,7 +166,7 @@ target_include_directories(DiceCalc PRIVATE
         ${CMAKE_CURRENT_LIST_DIR}
         ${CMAKE_CURRENT_LIST_DIR}/PicoCalc/
         ${CMAKE_CURRENT_LIST_DIR}/MacroPad/
-        ${CMAKE_CURRENT_LIST_DIR}/external/picocalc-shell/
+        ${CMAKE_CURRENT_LIST_DIR}/external/picocalc-shell/include/
         ${CMAKE_CURRENT_LIST_DIR}/external/picocalc-extras/
         ${CMAKE_CURRENT_LIST_DIR}/external/picocalc-text-starter/
         ${CMAKE_CURRENT_LIST_DIR}/external/u8g2/csrc/
