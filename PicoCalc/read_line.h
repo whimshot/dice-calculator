@@ -27,6 +27,8 @@ extern "C" {
  *
  * Blocks until Enter is pressed or the buffer is full.
  */
+extern const int INPUT_ROW;
+extern const int INPUT_COLUMN;
 char *read_line(char *buf, size_t size, const HistoryRingBuffer *hb);
 
 #ifdef __cplusplus

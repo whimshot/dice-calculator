@@ -19,6 +19,7 @@
 
 #include "external/picocalc-text-starter/drivers/keyboard.h"
 #include "picocalc.h"
+#include "read_line.h"
 
 #define FUNC_WIDTH 28 // characters per wrapped explanation line
 #define MAX_LINES 128 // capacity of the wrapped function listing
@@ -45,12 +46,12 @@ typedef struct
 static const Help help[] = {
     {"", "", ""},
     {"cl", "clear", "Clear screen"},
-    {"dice", "", "List of terms used in dice definitins."},
-    {"exit/quit", "", "Exit to loader."},
-    {"func", "function", "List of math functions."},
-    {"h", "help", "This text."},
-    {"hist", "history", "Past rolls."},
-    {"scr", "screenshot", "Take a screenshot. Saved in /screenshots."},
+    {"F1", "", "This text."},
+    {"F2", "", "List of terms used in dice definitins."},
+    {"F3", "", "List of math functions."},
+    {"F4", "", "Past successful rolls."},
+    {"F5", "", "Exit to loader."},
+    {"F10", "", "Take a screenshot. Saved in /screenshots."},
     {"v", "verbose", "Verbose output."},
     {"", "", ""}};
 
@@ -260,7 +261,7 @@ static void draw_line(size_t index, int row)
     if (line->name)
     {
         lcd_set_bold(true);
-        lcd_set_foreground(white);
+        lcd_set_foreground(spring_bouquet);
         lcd_putstr(0, row, line->name);
         lcd_set_bold(false);
     }
@@ -303,8 +304,8 @@ static void draw_page(size_t top, size_t rows)
 */
 void func_screen(void)
 {
-    lcd_erase_line(MAX_ROW - 1, 1, 40);
-    lcd_putstr(2, MAX_ROW - 1, "ESC to return. UP/DOWN to scroll.");
+    lcd_erase_line(INPUT_ROW, 1, 40);
+    lcd_putstr(2, INPUT_ROW, "ESC to return. UP/DOWN to scroll.");
     lcd_enable_cursor(false);
     // Wrap the text once, up front
     build_lines(func, FUNC_COUNT); // in func_screen
@@ -358,8 +359,8 @@ void func_screen(void)
 */
 void dice_screen(void)
 {
-    lcd_erase_line(MAX_ROW - 1, 1, 40);
-    lcd_putstr(2, MAX_ROW - 1, "ESC to return. UP/DOWN to scroll.");
+    lcd_erase_line(INPUT_ROW, 1, 40);
+    lcd_putstr(2, INPUT_ROW, "ESC to return. UP/DOWN to scroll.");
     lcd_enable_cursor(false);
     // Wrap the text once, up front
     build_lines(dice_term, TERM_COUNT); // in dice_screen

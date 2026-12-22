@@ -2,6 +2,8 @@
 #include <stdbool.h>
 #include <string.h>
 #include "history.h"
+#include "drivers/lcd.h"
+#include "picocalc.h"
 
 // Initialize or reset the buffer
 void hrb_init(HistoryRingBuffer *hb) {
@@ -56,4 +58,29 @@ bool hrb_get(const HistoryRingBuffer *hb, size_t idx, char *dest, size_t dest_si
 const char *hrb_peek(const HistoryRingBuffer *hb, size_t idx) {
     if (idx >= hb->count) return NULL;
     return hb->data[(hb->head + BUFFER_CAPACITY - 1 - idx) % BUFFER_CAPACITY];
+}
+
+/*
+    Print the roll history into the scrolling area, oldest entry first, so
+    that the newest entry ends up nearest the prompt.
+
+    Each line is prefixed with its history index (0 is the newest roll).
+    The loop starts at the oldest entry (hb.count - 1) and counts down to 0;
+    hrb_get() returns false once the index is out of range, which ends the
+    loop.
+*/
+void show_history(void)
+{
+    lcd_set_foreground(mauve);
+    char line[MAX_STRING_LEN];
+    for (size_t i = hb.count - 1; hrb_get(&hb, i, line, sizeof(line)); i--)
+    {
+        char history_line[64];
+        snprintf(history_line, sizeof(history_line), "%2zu %s", i, line);
+        lcd_putstr(0, SCROLL_BOTTOM, history_line);
+        lcd_scroll_up();
+    }
+    lcd_set_foreground(white);
+    // Blank line after the listing.
+    lcd_scroll_up();
 }

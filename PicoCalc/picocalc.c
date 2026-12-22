@@ -29,7 +29,7 @@
 #include "drivers/southbridge.h"
 
 #include "screenshot/lcdshot.h"
-#include "third_party/picocalc-shell/picocalc_shell.h"
+#include "external/picocalc-shell/include/picocalc_shell.h"
 
 #include "PicoCalc/history.h"
 #include "dice.h" // DieType, RollResult, MAX_DICE, DETAIL_LEN, roll()
@@ -51,6 +51,7 @@ volatile bool user_interrupt = false;
     color is used.
 */
 const uint16_t white = RGB(224, 224, 224);
+const uint16_t black = RGB(0, 0, 0);
 const uint16_t mustard = RGB(225, 173, 1);            // verbose output
 const uint16_t spring_bouquet = RGB(109, 206, 135);   // roll definitions
 const uint16_t dusty_red = RGB(238, 75, 43);          // roll total
@@ -72,7 +73,7 @@ const uint16_t light_grey = RGB(200, 200, 200);
 const uint8_t WIDE_SCREEN = 64;
 const uint8_t NARROW_SCREEN = 40;
 const uint8_t MAX_INLINE_DETAIL_LENGTH = 32;
-const uint8_t SCROLL_BOTTOM = 28;
+const uint8_t SCROLL_BOTTOM = 26;
 const uint8_t SCROLL_TOP = 2;
 const uint8_t INPUT_START_COLUMN = 2;
 
@@ -195,31 +196,6 @@ int parse_dice_expression(const char *expr, Token *tokens, int max_tokens)
 }
 
 /*
-    Print the roll history into the scrolling area, oldest entry first, so
-    that the newest entry ends up nearest the prompt.
-
-    Each line is prefixed with its history index (0 is the newest roll).
-    The loop starts at the oldest entry (hb.count - 1) and counts down to 0;
-    hrb_get() returns false once the index is out of range, which ends the
-    loop.
-*/
-void show_history(void)
-{
-    lcd_set_foreground(mauve);
-    char line[MAX_STRING_LEN];
-    for (size_t i = hb.count - 1; hrb_get(&hb, i, line, sizeof(line)); i--)
-    {
-        char history_line[64];
-        snprintf(history_line, sizeof(history_line), "%2zu %s", i, line);
-        lcd_putstr(0, SCROLL_BOTTOM, history_line);
-        lcd_scroll_up();
-    }
-    lcd_set_foreground(white);
-    // Blank line after the listing.
-    lcd_scroll_up();
-}
-
-/*
     Set up the fixed parts of the screen: the header at the top, the footer
     with the prompt at the bottom, and the scrolling region in between.
 */
@@ -228,7 +204,7 @@ void setup_split_screen(void)
 
     // 1. Freeze top text rows and bottom text rows (in pixels)
     uint16_t top_pixels = 2 * GLYPH_HEIGHT;
-    uint16_t bottom_pixels = 3 * GLYPH_HEIGHT;
+    uint16_t bottom_pixels = 4 * GLYPH_HEIGHT;
     lcd_set_foreground(white);
     /*
         Horizontal rules: one under the header (y = top_pixels)
@@ -245,7 +221,7 @@ void setup_split_screen(void)
     */
     lcd_define_scrolling(top_pixels, bottom_pixels);
 
-    // 2. Draw static header (row 0) and footer (MAX_ROW - 1)
+    // 2. Draw static header (row 0) and footer (INPUT_ROW)
     lcd_set_foreground(muted_bright_blue);
     char topbar[64];
     // Program name in bold, followed by the version in the normal weight.
@@ -263,7 +239,12 @@ void setup_split_screen(void)
     // The input prompt lives on the last text row.
     char bottombar[40];
     snprintf(bottombar, sizeof(bottombar), "%s", "> ");
-    lcd_putstr(0, MAX_ROW - 1, bottombar);
+    lcd_putstr(0, INPUT_ROW, bottombar);
+    lcd_set_foreground(spring_bouquet);
+    char fkey_bar[40];
+    snprintf(fkey_bar, sizeof(fkey_bar), "Fn| %s | %s | %s | %s | %s |", "HELP",
+             "DICE", "FUNCS", "HIST", "QUIT");
+    lcd_putstr(0, MAX_ROW, fkey_bar);
     lcd_set_foreground(white);
 }
 
@@ -615,7 +596,7 @@ int main()
     // Bring up the PicoCalc: LCD, keyboard, southbridge, and so on.
     picocalc_init();
     lcd_enable_cursor(true);
-    lcd_move_cursor(INPUT_START_COLUMN, MAX_ROW - 1);
+    lcd_move_cursor(INPUT_START_COLUMN, INPUT_ROW);
     // Full brightness for both the keyboard and the LCD backlights.
     sb_write_keyboard_backlight(255);
     sb_write_lcd_backlight(255);
@@ -637,9 +618,9 @@ int main()
         // Clear the input buffer and the prompt area for the next line.
         memset(rollstring, 0, sizeof(rollstring));
 
-        lcd_erase_line(MAX_ROW - 1, 1, 40);
-        lcd_erase_line(MAX_ROW - 1, 3, 40);
-        lcd_move_cursor(INPUT_START_COLUMN, MAX_ROW - 1);
+        lcd_erase_line(INPUT_ROW, 1, 40);
+        lcd_erase_line(INPUT_ROW, 3, 40);
+        lcd_move_cursor(INPUT_START_COLUMN, INPUT_ROW);
 
         /*
             read_line() handles typing and history navigation; it returns true
@@ -672,9 +653,9 @@ int main()
                     Clear out the command line before taking
                     the screenshot.
                 */
-                lcd_erase_line(MAX_ROW - 1, 1, 40);
-                lcd_move_cursor(INPUT_START_COLUMN, MAX_ROW - 1);
-                char *saved;
+                lcd_erase_line(INPUT_ROW, 1, 40);
+                lcd_move_cursor(INPUT_START_COLUMN, INPUT_ROW);
+                char saved[80];
                 lcd_screenshot(PICO_PROGRAM_NAME, saved, sizeof(saved));
                 continue;
             }
@@ -697,43 +678,9 @@ int main()
                 */
                 verbose = !verbose;
                 status_bar(rollstring, verbose);
-                lcd_move_cursor(INPUT_START_COLUMN, MAX_ROW - 1);
+                lcd_move_cursor(INPUT_START_COLUMN, INPUT_ROW);
                 continue;
             }
-            else if (strcmp(rollstring, "history") == 0 ||
-                     strcmp(rollstring, "hist") == 0)
-            {
-                show_history();
-                continue;
-            }
-            else if (strcmp(rollstring, "help") == 0 ||
-                     strcmp(rollstring, "h") == 0)
-            {
-                lcd_scroll_clear();
-                help_screen();
-                lcd_move_cursor(INPUT_START_COLUMN, MAX_ROW - 1);
-                continue;
-            }
-            else if (strcmp(rollstring, "func") == 0 ||
-                     strcmp(rollstring, "function") == 0 ||
-                     strcmp(rollstring, "functions") == 0)
-            {
-                func_screen();
-                lcd_scroll_clear();
-                lcd_move_cursor(INPUT_START_COLUMN, MAX_ROW - 1);
-                continue;
-            }
-            else if (strcmp(rollstring, "dice terms") == 0 ||
-                     strcmp(rollstring, "dice") == 0 ||
-                     strcmp(rollstring, "term") == 0 ||
-                     strcmp(rollstring, "terms") == 0)
-            {
-                dice_screen();
-                lcd_scroll_clear();
-                lcd_move_cursor(INPUT_START_COLUMN, MAX_ROW - 1);
-                continue;
-            }
-
             /*
                 Not a command, so try to evaluate it as a dice expression.
                 roll() returns true and fills in r on success, or false if
@@ -759,8 +706,8 @@ int main()
                 // display_roll_result(&r, verbose);
                 display(rollstring, result, expanded, verbose);
                 memset(rollstring, 0, sizeof(rollstring));
-                lcd_erase_line(MAX_ROW - 1, 1, 40);
-                lcd_move_cursor(INPUT_START_COLUMN, MAX_ROW - 1);
+                lcd_erase_line(INPUT_ROW, 1, 40);
+                lcd_move_cursor(INPUT_START_COLUMN, INPUT_ROW);
             }
             else
             {
@@ -772,8 +719,7 @@ int main()
                 lcd_putstr(0, SCROLL_BOTTOM, rollstring);
                 char response[40];
                 int selection =
-                    get_rand_32() % (sizeof(responses) /
-                    sizeof(responses[0]));
+                    get_rand_32() % (sizeof(responses) / sizeof(responses[0]));
                 snprintf(response, sizeof(response), "%s",
                          responses[selection]);
                 int offset = 40 - strlen(response);
@@ -790,8 +736,8 @@ int main()
                 the next entry.
             */
             lcd_scroll_up();
-            lcd_erase_line(MAX_ROW - 1, 1, 39);
-            lcd_move_cursor(INPUT_START_COLUMN, MAX_ROW - 1);
+            lcd_erase_line(INPUT_ROW, 1, 39);
+            lcd_move_cursor(INPUT_START_COLUMN, INPUT_ROW);
         }
     }
 }

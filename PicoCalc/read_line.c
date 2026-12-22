@@ -23,15 +23,18 @@
 */
 
 #include "drivers/lcd.h" // MAX_ROW, lcd_erase_line(), lcd_putstr(), lcd_move_cursor()
-#include "history.h"     // HistoryRingBuffer, MAX_STRING_LEN, hrb_get()
-#include <ctype.h>       // isprint()
-#include <stdbool.h>     // bool, true
-#include <stddef.h>      // size_t, NULL
-#include <stdio.h>       // getchar(), EOF
-#include <string.h>      // strlen(), memcpy(), memmove()
+#include "help.h"
+#include "history.h"            // HistoryRingBuffer, MAX_STRING_LEN, hrb_get()
+#include "screenshot/lcdshot.h" //lcd_screenshot()
+#include "external/picocalc-shell/include/picocalc_shell.h"
+#include <ctype.h>              // isprint()
+#include <stdbool.h>            // bool, true
+#include <stddef.h>             // size_t, NULL
+#include <stdio.h>              // getchar(), EOF
+#include <string.h>             // strlen(), memcpy(), memmove()
 
 // The LCD row the input line is drawn on (the bottom row of the screen).
-const int INPUT_ROW = MAX_ROW - 1;
+const int INPUT_ROW = MAX_ROW - 2;
 // The column where the text starts. Columns 0 and 1 are left free so a
 // prompt or marker can be drawn to the left of the user's text.
 const int INPUT_COLUMN = 2;
@@ -322,7 +325,7 @@ char *read_line(char *buf, size_t size, const HistoryRingBuffer *hb)
             continue;
         }
 
-        // ---- Cursor movement: 0xB4 = Left, 0xB7 = Right ------------------- 
+        // ---- Cursor movement: 0xB4 = Left, 0xB7 = Right -------------------
         //
         // We deliberately do NOT touch hist_pos here. Looking at a recalled
         // entry and moving around in it is not an edit, so the user can
@@ -353,7 +356,47 @@ char *read_line(char *buf, size_t size, const HistoryRingBuffer *hb)
             }
             continue;
         }
-
+        if (c == 0x81)
+        {
+            help_screen();
+            lcd_move_cursor(INPUT_COLUMN + (int)pos, INPUT_ROW);
+            redraw_input(buf, pos);
+        }
+        if (c == 0x82)
+        {
+            dice_screen();
+            lcd_move_cursor(INPUT_COLUMN + (int)pos, INPUT_ROW);
+            redraw_input(buf, pos);
+        }
+        if (c == 0x83)
+        {
+            func_screen();
+            lcd_move_cursor(INPUT_COLUMN + (int)pos, INPUT_ROW);
+            redraw_input(buf, pos);
+        }
+        if (c == 0x84)
+        {
+            show_history();
+            lcd_move_cursor(INPUT_COLUMN + (int)pos, INPUT_ROW);
+            redraw_input(buf, pos);
+        }
+        if (c == 0x85)
+        {
+            picocalc_shell_exit();
+            lcd_move_cursor(INPUT_COLUMN + (int)pos, INPUT_ROW);
+            redraw_input(buf, pos);
+        }
+        /*
+            --- Take Screenshot ---
+            Take screenshot.  The screenshot get saved in
+            SD:/screenshots/<PICO_PROGRAM_NAME>-<nnn>.bmp
+        */
+        if (c == 0x90)
+        {
+            char saved[80];
+            lcd_screenshot(PICO_PROGRAM_NAME, saved, sizeof(saved));
+            continue;
+        }
         /*
             ---- Everything else ---------------------------------------------
             Ignore anything that isn't a printable character (space through
