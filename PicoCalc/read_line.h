@@ -6,6 +6,7 @@
 #define READ_LINE_H
 
 #include <stddef.h> /* size_t */
+#include "history.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -29,7 +30,7 @@ extern "C" {
  */
 extern const int INPUT_ROW;
 extern const int INPUT_COLUMN;
-char *read_line(char *buf, size_t size, const HistoryRingBuffer *hb);
+char *read_line(char *buf, size_t size, const HistoryRingBuffer *hb, bool *verbose);
 
 #ifdef __cplusplus
 }

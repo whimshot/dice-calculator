@@ -72,4 +72,6 @@ extern const uint8_t SCROLL_BOTTOM;
 extern const uint8_t SCROLL_TOP;
 extern const uint8_t INPUT_START_COLUMN;
 
+void status_bar(char rollstring[64], bool verbose);
+
 #endif // PICOCALC_H

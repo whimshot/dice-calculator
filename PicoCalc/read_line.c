@@ -22,11 +22,13 @@
       history.h          - HistoryRingBuffer, MAX_STRING_LEN, hrb_get()
 */
 
+#include "read_line.h"
 #include "drivers/lcd.h" // MAX_ROW, lcd_erase_line(), lcd_putstr(), lcd_move_cursor()
+#include "external/picocalc-shell/include/picocalc_shell.h"
 #include "help.h"
 #include "history.h"            // HistoryRingBuffer, MAX_STRING_LEN, hrb_get()
+#include "picocalc.h"           // INPUT_START_COLUMN
 #include "screenshot/lcdshot.h" //lcd_screenshot()
-#include "external/picocalc-shell/include/picocalc_shell.h"
 #include <ctype.h>              // isprint()
 #include <stdbool.h>            // bool, true
 #include <stddef.h>             // size_t, NULL
@@ -118,7 +120,8 @@ static size_t load_line(char *buf, size_t size, const char *src)
     Every branch below has to preserve this. It is what makes the memmove
     calls safe and what keeps the cursor from leaving the text.
 */
-char *read_line(char *buf, size_t size, const HistoryRingBuffer *hb)
+char *read_line(char *buf, size_t size, const HistoryRingBuffer *hb,
+                bool *verbose)
 {
     // A zero-sized buffer has no room even for the terminator. This check
     // also protects the "size - 1" used below, which would wrap around to a
@@ -391,12 +394,32 @@ char *read_line(char *buf, size_t size, const HistoryRingBuffer *hb)
             Take screenshot.  The screenshot get saved in
             SD:/screenshots/<PICO_PROGRAM_NAME>-<nnn>.bmp
         */
-        if (c == 0x90)
+        if (c == 0x87)
         {
             char saved[80];
             lcd_screenshot(PICO_PROGRAM_NAME, saved, sizeof(saved));
             continue;
         }
+        if (c == 0x88)
+        {
+            // Wipe the scrolling area.
+            lcd_scroll_clear();
+            continue;
+        }
+        if (c == 0x89)
+        {
+            /*
+                Toggle verbose mode and refresh the header label. The
+                typed text is passed along so "verb" can trigger the
+                easter egg.
+            */
+            *verbose = !*verbose;
+            char blank[64] = "";
+            status_bar(blank, *verbose);
+            redraw_input(buf, pos); // put the cursor back where it was
+            continue;
+        }
+
         /*
             ---- Everything else ---------------------------------------------
             Ignore anything that isn't a printable character (space through

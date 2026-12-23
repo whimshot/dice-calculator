@@ -28,8 +28,8 @@
 #include "drivers/picocalc.h"
 #include "drivers/southbridge.h"
 
-#include "screenshot/lcdshot.h"
 #include "external/picocalc-shell/include/picocalc_shell.h"
+#include "screenshot/lcdshot.h"
 
 #include "PicoCalc/history.h"
 #include "dice.h" // DieType, RollResult, MAX_DICE, DETAIL_LEN, roll()
@@ -228,23 +228,29 @@ void setup_split_screen(void)
     snprintf(topbar, sizeof(topbar), "%s", PICO_PROGRAM_NAME);
     lcd_set_bold(true);
     lcd_putstr(0, 0, topbar);
-    lcd_set_bold(false);
-    snprintf(topbar, sizeof(topbar), "(v%s)", PICO_PROGRAM_VERSION_STRING);
     /*
         Place the version just after the name. strlen(topbar) is the length of
         the version text, which is an approximation of the name's width that
         works as long as the two are of similar length.
     */
+    lcd_set_bold(false);
+    snprintf(topbar, sizeof(topbar), "(v%s)", PICO_PROGRAM_VERSION_STRING);
     lcd_putstr(strlen(topbar) + 1, 0, topbar);
-    // The input prompt lives on the last text row.
+    // The input prompt at the bottom.
     char bottombar[40];
     snprintf(bottombar, sizeof(bottombar), "%s", "> ");
     lcd_putstr(0, INPUT_ROW, bottombar);
     lcd_set_foreground(spring_bouquet);
-    char fkey_bar[40];
-    snprintf(fkey_bar, sizeof(fkey_bar), "Fn| %s | %s | %s | %s | %s |", "HELP",
-             "DICE", "FUNCS", "HIST", "QUIT");
+    char fkey_bar[64];
+    lcd_set_font(&font_5x10);
+    snprintf(fkey_bar, sizeof(fkey_bar), "%8s | %13s | %12s | %10s | %7s",
+             "F1 HELP", "F2 DICE TERMS", "F3 FUNCTIONS", "F4 HISTORY",
+             "F5 QUIT");
+    lcd_putstr(0, MAX_ROW - 1, fkey_bar);
+    snprintf(fkey_bar, sizeof(fkey_bar), "%8s | %13s | %12s | %10s | %7s", "F6",
+             "F7 SCREENSHOT", "F8 CLEAR", "F9 VERBOSE", "F10");
     lcd_putstr(0, MAX_ROW, fkey_bar);
+    lcd_set_font(&font_8x10);
     lcd_set_foreground(white);
 }
 
@@ -258,7 +264,7 @@ void setup_split_screen(void)
     The area is cleared first, so turning verbose off leaves it blank. When
     verbose is on, a label is drawn right-aligned in the small font.
 */
-void status_bar(char rollstring[64], bool verbose)
+void status_bar(char status[64], bool verbose)
 {
     /*
         Show whether we are in verbose mode.
@@ -266,7 +272,7 @@ void status_bar(char rollstring[64], bool verbose)
     char status_bar[64] = "";
     int status_start_column = 0;
     lcd_erase_line(0, 19, 40); // clear out the status portion of the top bar
-    if (verbose && (strcmp(rollstring, "verb") == 0))
+    if (verbose && (strcmp(status, "verb") == 0))
     {
         // Gen X Easter Egg
         strcpy(status_bar, "That's What's Happening!");
@@ -626,7 +632,7 @@ int main()
             read_line() handles typing and history navigation; it returns true
             when the user has submitted a line.
         */
-        if (read_line(rollstring, sizeof(rollstring), &hb))
+        if (read_line(rollstring, sizeof(rollstring), &hb, &verbose))
         {
             /*
                 Built-in commands. Each one either acts and then goes back to
@@ -639,37 +645,7 @@ int main()
                 // reboot into BOOTSEL mode
                 reset_usb_boot(0, 0);
             }
-            else if (strcmp(rollstring, "bye") == 0 ||
-                     strcmp(rollstring, "exit") == 0 ||
-                     strcmp(rollstring, "quit") == 0)
-            {
-                // leave your loop / quit
-                picocalc_shell_exit();
-            }
-            else if (strcmp(rollstring, "screenshot") == 0 ||
-                     strcmp(rollstring, "scr") == 0)
-            {
-                /*
-                    Clear out the command line before taking
-                    the screenshot.
-                */
-                lcd_erase_line(INPUT_ROW, 1, 40);
-                lcd_move_cursor(INPUT_START_COLUMN, INPUT_ROW);
-                char saved[80];
-                lcd_screenshot(PICO_PROGRAM_NAME, saved, sizeof(saved));
-                continue;
-            }
-            else if (strcmp(rollstring, "cl") == 0 ||
-                     strcmp(rollstring, "clr") == 0 ||
-                     strcmp(rollstring, "clear") == 0)
-            {
-                // Wipe the scrolling area.
-                lcd_scroll_clear();
-                continue;
-            }
-            else if (strcmp(rollstring, "verbose") == 0 ||
-                     strcmp(rollstring, "verb") == 0 ||
-                     strcmp(rollstring, "v") == 0)
+            else if (strcmp(rollstring, "verb") == 0)
             {
                 /*
                     Toggle verbose mode and refresh the header label. The

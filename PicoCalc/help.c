@@ -45,15 +45,16 @@ typedef struct
 */
 static const Help help[] = {
     {"", "", ""},
-    {"cl", "clear", "Clear screen"},
     {"F1", "", "This text."},
     {"F2", "", "List of terms used in dice definitins."},
     {"F3", "", "List of math functions."},
     {"F4", "", "Past successful rolls."},
     {"F5", "", "Exit to loader."},
-    {"F10", "", "Take a screenshot. Saved in /screenshots."},
+    {"F7", "", "Take a screenshot. Saved in SD:/screenshots."},
+    {"cl", "clear", "Clear screen"},
     {"v", "verbose", "Verbose output."},
-    {"", "", ""}};
+    {"", "", ""}
+};
 
 // Number of entries in the help table.
 #define HELP_COUNT (sizeof(help) / sizeof(help[0]))
@@ -79,12 +80,21 @@ static const HelpText func[] = {
     {"acos(x)", "Returns the arc cosine of x."},
     {"asin(x)", "Returns the arc sine of x."},
     {"atan(x)", "Returns the arc tangent of x."},
-    {"atan2(y, x)", "Returns the two-argument arc tangent of y/x, using the signs of both arguments to determine the correct quadrant."},
-    {"ceil(x)", "Rounds x upward to the smallest integer value not less than x."},
+    {"atan2(y, x)", "Returns the two-argument \
+        arc tangent of y/x, using \
+        the signs of both arguments \
+        to determine the correct quadrant."},
+    {"ceil(x)", "Rounds x upward to the \
+        smallest integer value not \
+        less than x."},
     {"cos(x)", "Returns the cosine of x."},
     {"cosh(x)", "Returns the hyperbolic cosine of x."},
-    {"exp(x)", "Returns Euler's number (e) raised to the power of x (e^x)."},
-    {"floor(x)", "Rounds x downward to the largest integer value not greater than x."},
+    {"exp(x)", "Returns Euler's number (e) \
+        raised to the power of x \
+        (e^x)."},
+    {"floor(x)", "Rounds x downward to the \
+        largest integer value not \
+        greater than x."},
     {"ln(x)", "Returns the natural logarithm (base e) of x."},
     {"log(x)", "Returns the base-10 logarithm of x."},
     {"log10(x)", "Returns the base-10 logarithm of x."},
@@ -95,8 +105,12 @@ static const HelpText func[] = {
     {"tan(x)", "Returns the tangent of x."},
     {"tanh(x)", "Returns the hyperbolic tangent of x."},
     {"fac(x)",  "Calculates the factorial of x."},
-    {"ncr(n, r)", "Calculates the number of combinations (nCr)."},
-    {"npr(n, r)", "Calculates the number of permutations (nPr)."},
+    {"ncr(n, r)", "Calculates the number of \
+        combinations (nCr). Order \
+        does matter (CAT == ACT)"},
+    {"npr(n, r)", "Calculates the number of \
+        permutations (nPr). Order \
+        does not matter (CAT != ACT)"},
 };
 // clang-format on
 
