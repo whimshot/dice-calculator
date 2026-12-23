@@ -53,14 +53,14 @@ typedef struct
 */
 static const HelpText help[] = {
     {"", ""},
-    {"F1", "This text."},
-    {"F2", "List of terms used in dice definitins."},
-    {"F3", "List of math functions."},
-    {"F4", "Past successful rolls."},
-    {"F5", "Exit to loader."},
-    {"F7", "Take a screenshot. Saved in SD:/screenshots."},
-    {"F8", "Clear screen"},
-    {"F9", "Verbose output."},
+    {"F1", "Help. This text."},
+    {"F2", "Dice Terms. List of terms used in dice definitins."},
+    {"F3", "Functions. List of math functions."},
+    {"F4", "History. Past successful rolls."},
+    {"F5", "Quit. Exit to loader."},
+    {"F7", "Screenshot. Take a screenshot. Saved in SD:/screenshots."},
+    {"F8", "Clear. Clear the scrollable area."},
+    {"F9", "Verbose. Turn verbose output on and off."},
     {"", ""}
 };
 
@@ -279,7 +279,7 @@ static void draw_page(size_t top, size_t rows)
 void help_screen(void)
 {
     // Scroll once first to leave a blank separator line above the help text.
-    lcd_scroll_up();
+    lcd_scroll_clear();
     for (size_t i = 0; i < HELP_COUNT; i++)
     {
         lcd_set_foreground(spring_bouquet);
@@ -290,13 +290,13 @@ void help_screen(void)
 
         const char *p = help[i].explanation;
         size_t len;
-        while ((p = next_chunk(p, FUNC_WIDTH, &len)) != NULL)
+        while ((p = next_chunk(p, 34, &len)) != NULL)
         {
             // Copy the row out so that it is null-terminated. buf holds 40
             // characters, so anything longer is cut off.
             char buf[41];
             snprintf(buf, sizeof(buf), "%.*s", (int)len, p);
-            lcd_putstr(EXP_COL, SCROLL_BOTTOM, buf);
+            lcd_putstr(4, SCROLL_BOTTOM, buf);
             lcd_scroll_up();
             p += len;
         }
@@ -356,6 +356,7 @@ void func_screen(void)
             break;
         }
     }
+    lcd_scroll_up();
     lcd_enable_cursor(true);
     lcd_set_foreground(white);
 }
@@ -410,6 +411,7 @@ void dice_screen(void)
             break;
         }
     }
+    lcd_scroll_up();
     lcd_enable_cursor(true);
     lcd_set_foreground(white);
 }
