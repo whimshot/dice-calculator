@@ -59,6 +59,7 @@ const uint16_t muted_bright_blue = RGB(80, 150, 235); // prompt
 const uint16_t dusty_purple = RGB(130, 95, 135);      // history screen
 const uint16_t mauve = RGB(224, 176, 255);            // history entries
 const uint16_t light_grey = RGB(200, 200, 200);
+const uint16_t dark_grey = RGB(32, 32, 32);
 
 /*
     Layout constants, all measured in character cells:
@@ -241,6 +242,8 @@ void setup_split_screen(void)
     snprintf(bottombar, sizeof(bottombar), "%s", "> ");
     lcd_putstr(0, INPUT_ROW, bottombar);
     lcd_set_foreground(spring_bouquet);
+    lcd_set_background(dark_grey);
+    lcd_solid_rectangle(dark_grey, 0, 300, 320, 20);
     char fkey_bar[64];
     lcd_set_font(&font_5x10);
     snprintf(fkey_bar, sizeof(fkey_bar), "%8s | %13s | %12s | %10s | %7s",
@@ -251,6 +254,7 @@ void setup_split_screen(void)
              "F7 SCREENSHOT", "F8 CLEAR", "F9 VERBOSE", "F10");
     lcd_putstr(0, MAX_ROW, fkey_bar);
     lcd_set_font(&font_8x10);
+    lcd_set_background(black);
     lcd_set_foreground(white);
 }
 

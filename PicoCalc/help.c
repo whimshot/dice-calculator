@@ -24,40 +24,16 @@
 #define FUNC_WIDTH 28 // characters per wrapped explanation line
 #define MAX_LINES 128 // capacity of the wrapped function listing
 #define VISIBLE_ROWS (SCROLL_BOTTOM - SCROLL_TOP + 1)
-#define EXP_COL 12
+#define EXP_COL 6
 
 /*
     One line of the help screen: the command name(s) and what it does.
 */
 typedef struct
 {
-    const char *short_term;
     const char *term;
     const char *explanation;
 } Help;
-
-/*
-    Help screen contents, printed in order.
-
-    command is drawn first in grey, then short_term is drawn over it in
-    bold white. That highlights the shortcut, e.g. the "h" in "help".
-    The empty first and last entries add spacing around the listing.
-*/
-static const Help help[] = {
-    {"", "", ""},
-    {"F1", "", "This text."},
-    {"F2", "", "List of terms used in dice definitins."},
-    {"F3", "", "List of math functions."},
-    {"F4", "", "Past successful rolls."},
-    {"F5", "", "Exit to loader."},
-    {"F7", "", "Take a screenshot. Saved in SD:/screenshots."},
-    {"cl", "clear", "Clear screen"},
-    {"v", "verbose", "Verbose output."},
-    {"", "", ""}
-};
-
-// Number of entries in the help table.
-#define HELP_COUNT (sizeof(help) / sizeof(help[0]))
 
 /*
     One entry of the function screen: the function and what it does.
@@ -67,6 +43,29 @@ typedef struct
     const char *term;
     const char *explanation;
 } HelpText;
+
+/*
+    Help screen contents, printed in order.
+
+    command is drawn first in grey, then short_term is drawn over it in
+    bold white. That highlights the shortcut, e.g. the "h" in "help".
+    The empty first and last entries add spacing around the listing.
+*/
+static const HelpText help[] = {
+    {"", ""},
+    {"F1", "This text."},
+    {"F2", "List of terms used in dice definitins."},
+    {"F3", "List of math functions."},
+    {"F4", "Past successful rolls."},
+    {"F5", "Exit to loader."},
+    {"F7", "Take a screenshot. Saved in SD:/screenshots."},
+    {"F8", "Clear screen"},
+    {"F9", "Verbose output."},
+    {"", ""}
+};
+
+// Number of entries in the help table.
+#define HELP_COUNT (sizeof(help) / sizeof(help[0]))
 
 /*
     Function screen contents, shown in this order.
@@ -191,46 +190,6 @@ static const char *next_chunk(const char *s, size_t width, size_t *len)
 }
 
 /*
-    Print the help table into the scrolling area.
-
-    Each row is drawn at the bottom of the area and then scrolled up to make
-    room for the next. A blank row follows every entry.
-*/
-void help_screen(void)
-{
-    // Scroll once first to leave a blank separator line above the help text.
-    lcd_scroll_up();
-    for (size_t i = 0; i < HELP_COUNT; i++)
-    {
-        lcd_set_foreground(white);
-        lcd_set_bold(true);
-        lcd_putstr(0, SCROLL_BOTTOM, help[i].term);
-        if (strcmp(help[i].short_term, "") != 0)
-        {
-            lcd_set_foreground(spring_bouquet);
-            lcd_putstr(0, SCROLL_BOTTOM, help[i].short_term);
-        }
-        lcd_set_bold(false);
-        lcd_set_foreground(light_grey);
-
-        const char *p = help[i].explanation;
-        size_t len;
-        while ((p = next_chunk(p, FUNC_WIDTH, &len)) != NULL)
-        {
-            // Copy the row out so that it is null-terminated. buf holds 40
-            // characters, so anything longer is cut off.
-            char buf[41];
-            snprintf(buf, sizeof(buf), "%.*s", (int)len, p);
-            lcd_putstr(EXP_COL, SCROLL_BOTTOM, buf);
-            lcd_scroll_up();
-            p += len;
-        }
-        lcd_scroll_up(); // blank row between entries
-    }
-    lcd_set_foreground(white);
-}
-
-/*
     Wrap every function entry into the lines[] array.
 
     Each entry becomes one or more text rows followed by a blank row. Only
@@ -310,6 +269,40 @@ static void draw_page(size_t top, size_t rows)
         if (i < end)
             draw_line(i, SCROLL_BOTTOM);
     }
+}
+/*
+    Print the help table into the scrolling area.
+
+    Each row is drawn at the bottom of the area and then scrolled up to make
+    room for the next. A blank row follows every entry.
+*/
+void help_screen(void)
+{
+    // Scroll once first to leave a blank separator line above the help text.
+    lcd_scroll_up();
+    for (size_t i = 0; i < HELP_COUNT; i++)
+    {
+        lcd_set_foreground(spring_bouquet);
+        lcd_set_bold(true);
+        lcd_putstr(0, SCROLL_BOTTOM, help[i].term);
+        lcd_set_bold(false);
+        lcd_set_foreground(light_grey);
+
+        const char *p = help[i].explanation;
+        size_t len;
+        while ((p = next_chunk(p, FUNC_WIDTH, &len)) != NULL)
+        {
+            // Copy the row out so that it is null-terminated. buf holds 40
+            // characters, so anything longer is cut off.
+            char buf[41];
+            snprintf(buf, sizeof(buf), "%.*s", (int)len, p);
+            lcd_putstr(EXP_COL, SCROLL_BOTTOM, buf);
+            lcd_scroll_up();
+            p += len;
+        }
+        lcd_scroll_up(); // blank row between entries
+    }
+    lcd_set_foreground(white);
 }
 
 /*
