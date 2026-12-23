@@ -206,7 +206,8 @@ static bool parse_term(const char *s, term_t *t)
     if (isdigit((unsigned char)*p) && !parse_int(&p, &t->count)) return false;
 
     /* The 'd'. */
-    if (tolower((unsigned char)*p) != 'd') return false;
+    if (tolower((unsigned char)*p) != 'd' &&
+        tolower((unsigned char)*p) != 'c' ) return false;
     p++;
 
     /* Sides: a number, '%' (= 100) or 'F' (fudge). */
@@ -453,7 +454,7 @@ static dice_status_t eval_term(term_t *t, int *out)
  *   - The character classes count against MAX_CHAR_CLASS_LEN in re.c (default
  *     40). This pattern fits; raise the limit if you extend the classes.
  */
-#define DICE_PATTERN "\\d*[dD][0-9fF%][0-9a-zA-Z!<>=]*"
+#define DICE_PATTERN "\\d*[cCdD][0-9fF%][0-9a-zA-Z!<>=]*"
 
 /*
  * Append n bytes of s to out (capacity cap, current length *len), keeping the
