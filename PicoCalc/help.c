@@ -24,7 +24,7 @@
 #define FUNC_WIDTH 28 // characters per wrapped explanation line
 #define MAX_LINES 128 // capacity of the wrapped function listing
 #define VISIBLE_ROWS (SCROLL_BOTTOM - SCROLL_TOP + 1)
-#define EXP_COL 6
+#define EXP_COL 12
 
 /*
     One line of the help screen: the command name(s) and what it does.
@@ -116,7 +116,7 @@ static const HelpText func[] = {
 #define FUNC_COUNT (sizeof(func) / sizeof(func[0]))
 
 static const HelpText dice_term[] = {
-    {"NdS", "Roll N dice with S sides (N defaults to 1) ex.	3d6, d20"},
+    {"NdS", "Roll N dice with S sides (N defaults to 1) ex. 3d6, d20"},
     {"d%", "Percentile die (d100) ex. d%"},
     {"NdF", "Fudge dice: each die is -1, 0 or +1 ex.4dF"},
     {"khN / klN", "Keep the highest / lowest N dice ex. 2d20kh1"},
