@@ -38,6 +38,8 @@ pico_sdk_init()
 set(DICE_SOURCE_FILES
     dice_expr.c
     dice_expr.h
+    detail_table.c
+    detail.c
 )
 
 set(TINYEXPR_SOURCE_FILES
