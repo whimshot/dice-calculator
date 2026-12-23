@@ -45,6 +45,8 @@
 
 #include "re.h"        /* tiny-regex-c */
 #include "tinyexpr.h"  /* tinyexpr     */
+#include "detail.h"
+#include "detail_table.h"
 
 /* ========================================================================== */
 /* Random numbers                                                             */
