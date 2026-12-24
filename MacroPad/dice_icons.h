@@ -1,3 +1,6 @@
+/*
+    dice_icons.hs
+*/
 #define d4_w 20
 #define d4_h 20
 static const unsigned char d4_bits[] = {

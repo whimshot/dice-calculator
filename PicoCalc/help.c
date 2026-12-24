@@ -1,5 +1,5 @@
 /*
-    help_screens.c - the help and math function screens.
+    help.c - the help and math function screens.
 
     help_screen() prints the list of commands once.
     func_screen() shows a math function reference that scrolls one function
@@ -15,13 +15,16 @@
 #include <stddef.h>  // size_t
 #include <stdint.h>  // uint8_t
 #include <stdio.h>   // snprintf()
-#include <string.h>  // strlen(), strcmp()
 
-#include "external/picocalc-text-starter/drivers/keyboard.h"
+/* picocalc-text-starter */
+#include "drivers/keyboard.h"
+#include "drivers/lcd.h"
+
+/* PicoCalc UI */
 #include "picocalc.h"
 #include "read_line.h"
 
-#define FUNC_WIDTH 28 // characters per wrapped explanation line
+#define FUNC_WIDTH 26 // characters per wrapped explanation line
 #define MAX_LINES 128 // capacity of the wrapped function listing
 #define VISIBLE_ROWS (SCROLL_BOTTOM - SCROLL_TOP + 1)
 #define EXP_COL 12
@@ -61,8 +64,7 @@ static const HelpText help[] = {
     {"F7", "Screenshot. Take a screenshot. Saved in SD:/screenshots."},
     {"F8", "Clear. Clear the scrollable area."},
     {"F9", "Verbose. Turn verbose output on and off."},
-    {"", ""}
-};
+    {"", ""}};
 
 // Number of entries in the help table.
 #define HELP_COUNT (sizeof(help) / sizeof(help[0]))
@@ -110,6 +112,8 @@ static const HelpText func[] = {
     {"npr(n, r)", "Calculates the number of \
         permutations (nPr). Order \
         does not matter (CAT != ACT)"},
+    {"e","Euler's number 2.71828"},
+    {"pi","3.14159 the ratio of a circle's circumference to its diameter"}
 };
 // clang-format on
 
@@ -117,6 +121,7 @@ static const HelpText func[] = {
 
 static const HelpText dice_term[] = {
     {"NdS", "Roll N dice with S sides (N defaults to 1) ex. 3d6, d20"},
+    {"Nc", "Flip a coin N times. Tails = 1, Heads = 2. (N defaults to 1)"},
     {"d%", "Percentile die (d100) ex. d%"},
     {"NdF", "Fudge dice: each die is -1, 0 or +1 ex.4dF"},
     {"khN / klN", "Keep the highest / lowest N dice ex. 2d20kh1"},

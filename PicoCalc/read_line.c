@@ -22,18 +22,24 @@
       history.h          - HistoryRingBuffer, MAX_STRING_LEN, hrb_get()
 */
 
-#include "read_line.h"
+#include <ctype.h>   // isprint()
+#include <stdbool.h> // bool, true
+#include <stddef.h>  // size_t, NULL
+#include <stdio.h>   // getchar(), EOF
+#include <string.h>  // strlen(), memcpy(), memmove()
+
+/* picocalc-text-starter */
 #include "drivers/lcd.h" // MAX_ROW, lcd_erase_line(), lcd_putstr(), lcd_move_cursor()
+/* picocalc-shell */
 #include "external/picocalc-shell/include/picocalc_shell.h"
-#include "help.h"
-#include "history.h"            // HistoryRingBuffer, MAX_STRING_LEN, hrb_get()
-#include "picocalc.h"           // INPUT_START_COLUMN
+/* picocalc-extras */
 #include "screenshot/lcdshot.h" //lcd_screenshot()
-#include <ctype.h>              // isprint()
-#include <stdbool.h>            // bool, true
-#include <stddef.h>             // size_t, NULL
-#include <stdio.h>              // getchar(), EOF
-#include <string.h>             // strlen(), memcpy(), memmove()
+
+/* PicoCalc UI */
+#include "help.h"
+#include "history.h"  // HistoryRingBuffer, MAX_STRING_LEN, hrb_get()
+#include "picocalc.h" // INPUT_START_COLUMN
+#include "read_line.h"
 
 // The LCD row the input line is drawn on (the bottom row of the screen).
 const int INPUT_ROW = MAX_ROW - 2;
@@ -368,26 +374,27 @@ char *read_line(char *buf, size_t size, const HistoryRingBuffer *hb,
         if (c == 0x82)
         {
             dice_screen();
+            lcd_scroll_up();
             lcd_move_cursor(INPUT_COLUMN + (int)pos, INPUT_ROW);
             redraw_input(buf, pos);
         }
         if (c == 0x83)
         {
             func_screen();
+            lcd_scroll_up();
             lcd_move_cursor(INPUT_COLUMN + (int)pos, INPUT_ROW);
             redraw_input(buf, pos);
         }
         if (c == 0x84)
         {
             show_history();
+            lcd_scroll_up();
             lcd_move_cursor(INPUT_COLUMN + (int)pos, INPUT_ROW);
             redraw_input(buf, pos);
         }
         if (c == 0x85)
         {
             picocalc_shell_exit();
-            lcd_move_cursor(INPUT_COLUMN + (int)pos, INPUT_ROW);
-            redraw_input(buf, pos);
         }
         /*
             --- Take Screenshot ---

@@ -91,7 +91,6 @@ set(PICOCALC_EXTRAS_SOURCE_FILES
 )
 
 set(MACROPAD_UI_SOURCE_FILES
-    dice.c
     MacroPad/macropad.c
 )
 
@@ -116,6 +115,7 @@ endif()
 if( PICO_BOARD STREQUAL "adafruit_macropad_rp2040")
     add_executable(DiceCalc
             ${MACROPAD_UI_SOURCE_FILES}
+            ${DICE_SOURCE_FILES}
             ${TINYEXPR_SOURCE_FILES}
             ${TINY_REGEX_C_SOURCE_FILES}
             ${U8G2_SOURCES}

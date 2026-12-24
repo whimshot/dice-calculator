@@ -3,12 +3,13 @@ Simple hash table implemented in C.
 
 Gratuitously horked from https://github.com/benhoyt/ht
 */
-#include "detail_table.h"
-
 #include <assert.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
+
+/* Hash Table for details */
+#include "detail_table.h"
 
 // Hash table entry (slot may be filled or empty).
 typedef struct {

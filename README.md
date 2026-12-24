@@ -304,24 +304,30 @@ CMakeLists.txt      Pico SDK build for both targets
 
 ## 9. Third-party code
 
-- [tinyexpr](https://github.com/codeplea/tinyexpr), Zlib license.
-- [tiny-regex-c](https://github.com/kokke/tiny-regex-c)
-- [u8g2](https://github.com/olikraus/u8g2) for the MacroPad OLED.
-- [picocalc-shell](https://github.com/BlairLeduc/picocalc-shell): only
+- [picocalc-extras](https://github.com/ctorkildson-netizen/picocalc-extras) for screenshots.
+- [picocalc-text-starter](https://github.com/BlairLeduc/picocalc-text-starter)
+  LCD control and display commands.
+- [picocalc-shell](https://github.com/BlairLeduc/picocalc-shell) only
   `picocalc_shell.h`, taken under the MIT licence (see
   `external/picocalc-shell/README.md`).
-- PicoCalc drivers from `picocalc-text-starter` and `picocalc-extras`.
+- [tiny-regex-c](https://github.com/kokke/tiny-regex-c)
+- [tinyexpr](https://github.com/codeplea/tinyexpr), Zlib license.
+- [u8g2](https://github.com/olikraus/u8g2) for the MacroPad OLED.
 
 Check each project's repository for its license terms before redistributing.
 
 ## 10. Ideas for extending it
 
-- Wire `dice_eval()` into the PicoCalc and MacroPad front ends and retire
-  `dice.c`.
-- Bring back the `c` / `coin` aliases in the new evaluator.
-- Use individual rolls to generate an integer of the form
-  $(d_k \ldots d_3 d_2 d_1)_n$ where $n$ is the number of die sides, so `3d6`
-  would produce a 3-digit base-6 integer. See `THOUGHTS.md`.
+- [x] ~~Wire `dice_eval()` into the front ends and retire `dice.c`.~~
+  - [x] ~~PicoCalc~~
+  - [x] ~~MacroPad~~
+- [ ] Bring back the ~~`c`~~ / `coin` aliases in the new evaluator.
+  - [x] ~~`c`~~
+  - [ ] `coin`
+- [ ] Use individual rolls of the form $k$b$n$ to generate
+  an integer of the form $(\overline{d_k d_{k-1}\ldots d_2 d_1 d_0})_n$
+  where $n$ is the base. $3\text{b}6$ would produce a 3-digit
+  base-6 integer. See `THOUGHTS.md`.
 
 ## 11. License
 

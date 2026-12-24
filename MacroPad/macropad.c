@@ -18,17 +18,25 @@
  *   4. main(): setup, then a polling loop that redraws only on change
  */
 
-#include "dice.h"
-#include "dice_icons.h"
+#include <stdarg.h> // va_list, for our printf-style drawing helper
+#include <stdio.h>  // vsnprintf()
+#include <string.h> // strlen()
+
+/* Pico SDK */
 #include "hardware/pio.h"
 #include "hardware/spi.h"
 #include "hardware/sync.h" // save_and_disable_interrupts(), restore_interrupts()
 #include "pico/stdlib.h"
+
+/* OLED drivers */
 #include "u8g2.h"
+
+/* MacroPad UI */
+#include "dice_icons.h"
 #include "ws2812.pio.h"
-#include <stdarg.h> // va_list, for our printf-style drawing helper
-#include <stdio.h>  // vsnprintf()
-#include <string.h> // strlen()
+
+/* DiceCalc */
+#include "dice_expr.h"
 
 /* ------------------------------------------------------------------------
  * Pin definitions
@@ -65,6 +73,58 @@ static const uint KEY_PINS[12] = {1u, 2u, 3u, 4u,  5u,  6u,
 
 int old_roll_count;
 int old_die;
+
+#define MAX_DICE 12    /* most dice allowed in one term ex. 12d12 */
+#define DETAIL_LEN 256 /* size of the breakdown buffer, including the '\0' */
+
+/*
+    Every die we support. The enum value is an index into the die_sides and
+    die_names tables in dice.c, so keep all three in sync. DIE_COUNT is not
+    a die: it is always last and is simply how many dice there are.
+    */
+typedef enum
+{
+    COIN,
+    D4,
+    D6,
+    D8,
+    D10,
+    D12,
+    D16,
+    D20,
+    D100,
+    DIE_COUNT
+} DieType;
+
+/* ------------------------------------------------------------------------
+ * Die definitions
+ * ------------------------------------------------------------------------ */
+
+/*
+ * The DieType enum lives in dice.h. Its values double as indexes into the
+ * two tables below, so the enum and both tables must stay in sync.
+ * DIE_COUNT is always last: it isn't a die, it's just how many dice there
+ * are (used for array sizes and loop bounds).
+ */
+
+/*
+ * Number of faces for each die, indexed by DieType.
+ * Designated initializers ([COIN] = 2) mean the order here doesn't matter
+ * and a missing entry would be zero (which would break roll_die).
+ */
+const int die_sides[DIE_COUNT] = {[COIN] = 2, [D4] = 4,   [D6] = 6,
+                                  [D8] = 8,   [D10] = 10, [D12] = 12,
+                                  [D16] = 16, [D20] = 20, [D100] = 100};
+
+/*
+ * Display name for each die, used in the roll breakdown, e.g. "D6[4,2]".
+ * "const char *const" means neither the strings nor the pointers can change,
+ * so the whole table can live in flash instead of using precious RAM.
+ */
+const char *const die_names[DIE_COUNT] = {
+    [COIN] = "coin", [D4] = "d4",   [D6] = "d6",
+    [D8] = "d8",     [D10] = "d10", [D12] = "d12",
+    [D16] = "d16",   [D20] = "d20", [D100] = "d100"};
 
 /*
     Color setup for the neopixels in the keys
@@ -573,15 +633,15 @@ int main(void)
     bool roll_count_selected = false;
 
     char rollstring[64];
-    int result = 0;
     int roll_count = 1;
     int die = 0;
     old_roll_count = roll_count;
     old_die = die;
+    double result;
+    char expanded[128];
 
     while (true)
     {
-        RollResult r;
         snprintf(rollstring, sizeof(rollstring), "%d%s", roll_count,
                  die_names[die]);
 
@@ -658,8 +718,8 @@ int main(void)
         {
             if (key_down[10])
             {
-                roll(rollstring, &r);
-                result = r.total;
+                dice_status_t s =
+                    dice_eval(rollstring, &result, expanded, sizeof(expanded));
             }
             draw_screen(key_down, roll_count, die, result);
             light_up_keys(pio, sm, key_down);

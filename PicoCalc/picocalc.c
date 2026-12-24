@@ -1,4 +1,6 @@
 /*
+    picocalc.c
+
     PicoCalc dice roller: user interface
 
     This file is the front end for a dice-notation roller running on the
@@ -14,29 +16,33 @@
         last 3 rows     frozen footer containing the "> " input prompt
 */
 
-#include <ctype.h>  // isalnum()
-#include <stdio.h>  // printf(), vsnprintf()
 #include <string.h> // fgets
+#include <stdio.h>  // printf(), vsnprintf()
+#include <ctype.h>  // isalnum()
+#include <stdint.h>
 
-#include "pico/bootrom.h"
-#include "pico/rand.h"   // get_rand_32(): hardware-seeded random numbers
+/* pico SDK */
 #include "pico/stdlib.h" // stdio_init_all(), sleep_ms()
+#include "pico/rand.h"   // get_rand_32(): hardware-seeded random numbers
+#include "pico/bootrom.h"
 
-#include "drivers/font.h"
-#include "drivers/keyboard.h"
-#include "drivers/lcd.h"
-#include "drivers/picocalc.h"
-#include "drivers/southbridge.h"
+/* PicoCalc UI */
+#include "PicoCalc/read_line.h"
+#include "PicoCalc/picocalc.h"
+#include "PicoCalc/history.h"
 
-#include "external/picocalc-shell/include/picocalc_shell.h"
+/* picocalc-extras */
 #include "screenshot/lcdshot.h"
 
-#include "PicoCalc/history.h"
-#include "dice.h" // DieType, RollResult, MAX_DICE, DETAIL_LEN, roll()
+/* picocalc-text-starter */
+#include "drivers/southbridge.h"
+#include "drivers/picocalc.h"
+#include "drivers/lcd.h"
+#include "drivers/keyboard.h"
+#include "drivers/font.h"
+
+/* DiceCalc */
 #include "dice_expr.h"
-#include "help.h"
-#include "picocalc.h"
-#include "read_line.h"
 
 /*
     Flag shared with the keyboard/line-reading code. It is volatile because it
@@ -298,221 +304,6 @@ void status_bar(char status[64], bool verbose)
     lcd_set_font(&font_8x10);
 }
 
-/*
-    Display the results of a roll: the expression, the total, and,
-    in verbose mode, the individual die results.
-
-    r         the result from roll(): the original text (rollstring), the
-              numeric total, a per-die breakdown (detail), and, for the
-              expanded view, the generated text (generated)
-    verbose   show the per-die breakdown beside the expression
-
-    There are two layouts:
-      * A single term such as "3d6": everything fits on one line (expression
-        on the left, detail in the middle, total on the right), with the
-        detail shrinking to the small font or wrapping to a second line if it
-        is too long.
-      * Multiple terms such as "2d6 + 4": one line per term, with the operator
-        shown in front of every term but the first, and the total on a final
-        line of its own when in verbose mode.
-*/
-static void display_roll_result(const RollResult *r, bool verbose)
-{
-    Token roll_definitions[MAX_TOKENS]; // tokens parsed from the expression
-    Token roll_results[MAX_TOKENS];     // per-term results (see NOTE below)
-    char total_formatted[40];           // the total as text, e.g. " = 14"
-    int offset = 0;                     // current drawing column
-
-    /*
-        we need both calls to parse_dice_expression to get what we need
-        for the verbose output.
-    */
-    int num_results =
-        parse_dice_expression(r->detail, roll_results, MAX_TOKENS);
-    int num_definitions =
-        parse_dice_expression(r->rollstring, roll_definitions, MAX_TOKENS);
-
-    snprintf(total_formatted, sizeof(total_formatted), " = %d", r->total);
-
-    /*
-        Print the original string and the result
-    */
-    lcd_set_foreground(spring_bouquet);
-    if (num_definitions == 1)
-    {
-        /*
-            Single-term layout.
-
-            narrow_space_left is the number of normal-width columns left
-            between the expression and the total (1 column is kept as a gap).
-            wide_space_left is the equivalent for the small font, which fits
-            about 1.6 times as many columns.
-        */
-        int narrow_space_left = NARROW_SCREEN - (strlen(r->rollstring) +
-                                                 strlen(total_formatted) + 1);
-        int wide_space_left = narrow_space_left * 1.6;
-        // Expression goes at the far left.
-        lcd_putstr(offset, SCROLL_BOTTOM, r->rollstring);
-        if (verbose)
-        {
-            lcd_set_foreground(mustard);
-
-            if (strlen(r->detail) <= narrow_space_left)
-            {
-                /*
-                    Case 1: detail fits in the normal font. Right-align it just
-                    left of the total.
-                */
-                offset = NARROW_SCREEN -
-                         (strlen(r->detail) + strlen(total_formatted));
-                lcd_putstr(offset, SCROLL_BOTTOM, r->detail);
-            }
-            else if (strlen(r->detail) <= NARROW_SCREEN)
-            {
-                /*
-                    Case 2: too wide for the gap in the normal font, but fits
-                    on the line in the small font. The offset is in small-font
-                    columns, so it is computed against WIDE_SCREEN. The extra
-                    4 is a fudge factor so the detail clears the total.
-                */
-                offset = WIDE_SCREEN -
-                         (strlen(r->detail) + strlen(total_formatted) + 4);
-                lcd_set_font(&font_5x10);
-                lcd_putstr(offset, SCROLL_BOTTOM, r->detail);
-                lcd_set_font(&font_8x10);
-            }
-            else if (strlen(r->detail) > NARROW_SCREEN)
-            {
-                /*
-                    Case 3: very long detail. If it will not fit beside the
-                    expression even in the small font, scroll up first so it
-                    gets a line to itself below the expression, then draw it in
-                    the small font.
-                */
-                if (strlen(r->detail) > wide_space_left)
-                {
-                    lcd_scroll_up();
-                }
-                offset = WIDE_SCREEN -
-                         (strlen(r->detail) + strlen(total_formatted) + 4);
-                lcd_set_font(&font_5x10);
-                lcd_putstr(offset, SCROLL_BOTTOM, r->detail);
-                lcd_set_font(&font_8x10);
-            }
-        }
-        // The total is always right-aligned in red on the last line drawn.
-        lcd_set_foreground(dusty_red);
-        offset = NARROW_SCREEN - strlen(total_formatted);
-        lcd_putstr(offset, SCROLL_BOTTOM, total_formatted);
-
-        lcd_scroll_up();
-        offset = 0;
-    }
-    else
-    {
-        /*
-            Multi-term layout.
-
-            Tokens alternate operand, operator, operand, ... so the loop steps
-            by 2. For each operand after the first, the line shows the
-            operator in front of it (e.g. "+ 4d6"). The first operand is
-            indented two spaces so its digits line up with the later ones.
-
-            NOTE: roll_results is declared above but never filled in within
-            this function, so the verbose detail printed below reads
-            uninitialized Token buffers. It needs to be populated (for
-            example from r->detail) for the per-term verbose output to be
-            meaningful.
-        */
-        char roll[64];
-        char detail[64];
-        memset(roll, 0, sizeof(roll));
-        memset(detail, 0, sizeof(detail));
-        for (int i = 0; i < num_definitions; i += 2)
-        {
-            lcd_set_foreground(spring_bouquet);
-
-            if (i > 0)
-            {
-                // Operator plus operand, e.g. "+ 4d6" or "- 2".
-                snprintf(roll, sizeof(roll), "%s %s",
-                         roll_definitions[i - 1].value,
-                         roll_definitions[i].value);
-                lcd_putstr(0, SCROLL_BOTTOM, roll);
-                if (verbose)
-                {
-                    /*
-                        Matching per-term detail, right-aligned. Long details
-                        drop to the small font so they still fit.
-                    */
-                    lcd_set_foreground(mustard);
-                    snprintf(detail, sizeof(detail), "%s %s",
-                             roll_results[i - 1].value, roll_results[i].value);
-                    if (strlen(detail) >= MAX_INLINE_DETAIL_LENGTH)
-                    {
-                        lcd_set_font(&font_5x10);
-                        offset = WIDE_SCREEN - strlen(detail);
-                    }
-                    else
-                    {
-                        lcd_set_font(&font_8x10);
-                        offset = NARROW_SCREEN - strlen(detail);
-                    }
-                    lcd_putstr(offset, SCROLL_BOTTOM, detail);
-                    lcd_set_font(&font_8x10);
-                }
-                if (i == num_definitions - 1) // last definition
-                {
-                    if (verbose)
-                    {
-                        /*
-                            After the final term, add a line for the total. The
-                            extra scroll puts the total on its own row beneath
-                            the last term.
-                        */
-                        lcd_scroll_up();
-                    }
-                    offset = NARROW_SCREEN - strlen(total_formatted);
-                    lcd_set_foreground(dusty_red);
-                    lcd_putstr(offset, SCROLL_BOTTOM, total_formatted);
-                }
-                lcd_scroll_up();
-            }
-            else
-            {
-                /*
-                    First term: no leading operator, so indent it by two spaces
-                    to line up with the "+ " / "- " prefixed lines below it.
-                */
-                snprintf(roll, sizeof(roll), "  %s", roll_definitions[i].value);
-                lcd_putstr(0, SCROLL_BOTTOM, roll);
-                if (verbose)
-                {
-                    lcd_set_foreground(mustard);
-                    snprintf(detail, sizeof(detail), "%s",
-                             roll_results[i].value);
-                    if (strlen(detail) > MAX_INLINE_DETAIL_LENGTH)
-                    {
-                        lcd_set_font(&font_5x10);
-                        offset = WIDE_SCREEN - strlen(detail);
-                    }
-                    else
-                    {
-                        lcd_set_font(&font_8x10);
-                        offset = NARROW_SCREEN - strlen(detail);
-                    }
-                    lcd_putstr(offset, SCROLL_BOTTOM, detail);
-                    lcd_set_font(&font_8x10);
-                }
-                lcd_scroll_up();
-            }
-            // Reset the line buffer for the next term.
-            memset(roll, 0, sizeof(roll));
-        }
-    }
-    lcd_set_foreground(white);
-}
-
 static void display(char rollstring[64], double result, char expanded[128],
                     bool verbose)
 {
@@ -666,7 +457,6 @@ int main()
                 roll() returns true and fills in r on success, or false if
                 the text is not a valid expression.
             */
-            RollResult r;
             double result;
             char expanded[128];
 
