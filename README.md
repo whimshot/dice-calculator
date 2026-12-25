@@ -56,7 +56,6 @@ the expanded expression (in verbose mode) that shows what was rolled.
   - [2.1. Dice terms](#21-dice-terms)
   - [2.2. Examples](#22-examples)
   - [2.3. Limits and errors](#23-limits-and-errors)
-  - [2.4. Legacy `roll()` notation](#24-legacy-roll-notation)
 - [3. Using the evaluator from C](#3-using-the-evaluator-from-c)
 - [4. Hardware targets](#4-hardware-targets)
   - [4.1. PicoCalc](#41-picocalc)
@@ -73,12 +72,9 @@ the expanded expression (in verbose mode) that shows what was rolled.
 
 ## 1. Project status
 
-The project is moving from a hand-written parser to a new evaluator:
-
-| Module                        | Role                                                                                 |
-|-------------------------------|--------------------------------------------------------------------------------------|
-| `dice_expr.c` / `dice_expr.h` | **New.** Full notation, arithmetic via tinyexpr. See [`dice_expr.md`](dice_expr.md). |
-| `dice.c` / `dice.h`           | **Legacy.** The original parser: `+`/`-` only, `kh`/`kl`, `RollResult` breakdown.    |
+| Module                        | Role                                                                        |
+|-------------------------------|-----------------------------------------------------------------------------|
+| `dice_expr.c` / `dice_expr.h` | Full notation, arithmetic via tinyexpr. See [`dice_expr.md`](dice_expr.md). |
 
 Both are compiled into the firmware. At the moment the PicoCalc and MacroPad
 front ends still call the legacy `roll()`; `dice_eval()` is built in and covered
@@ -100,6 +96,7 @@ Notation is case-insensitive and follows Roll20, Foundry and Avrae conventions.
 | Syntax                     | Meaning                                              | Example           |
 |----------------------------|------------------------------------------------------|-------------------|
 | `NdS`                      | Roll N dice with S sides (N defaults to 1)           | `3d6`, `d20`      |
+| `Nc`                       | Coin flip. Heads = 2, Tails = 1.                     | `3c`              |
 | `d%`                       | Percentile die (`d100`)                              | `d%`              |
 | `NdF`                      | Fudge dice: each die is -1, 0 or +1                  | `4dF`             |
 | `khN` / `klN`              | Keep the highest / lowest N dice                     | `2d20kh1`         |
@@ -148,20 +145,6 @@ Errors come back as a `dice_status_t`: `DICE_ERR_SYNTAX`, `DICE_ERR_RANGE`,
 `DICE_ERR_LOOP` (a condition that matches every face, like `1d6r<=6`),
 `DICE_ERR_OVERFLOW` and `DICE_ERR_EXPR`. The full notation rules, gotchas and
 error table live in [`dice_expr.md`](dice_expr.md).
-
-### 2.4. Legacy `roll()` notation
-
-The legacy parser in `dice.c` is what the front ends use today.
-
-- `NdS`, `d%`, `c` / `coin` (a d2), `kh` / `kl` with an optional count, and
-  integer constants.
-- Terms are chained with `+` and `-` only, left to right. No `*`, `/`,
-  parentheses or unary minus.
-- Only dice in the `DieType` table are accepted: `COIN`, `D4`, `D6`, `D8`,
-  `D10`, `D12`, `D16`, `D20` and `D100`. Anything else (`d7`) is a parse error.
-- Up to 12 dice per term (`MAX_DICE`), numbers up to 100000.
-- `roll()` returns `1` on success and `0` on a parse error, and fills in a
-  `RollResult` (`total`, `detail`, `rollstring`, `generated`, `base`).
 
 ## 3. Using the evaluator from C
 
