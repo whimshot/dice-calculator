@@ -34,7 +34,10 @@ Or this sqrt(8d%) * ln(5d8)
 ![Square Root - Natural Log sqrt(8d%) * ln(5d8)](images/sqrt.png)
 
 $$
-\sqrt{8\text{d}\%} * \ln(5\text{d}8) \stackrel{\text{roll}}{\rightarrow} \sqrt{342} * \ln(18) \stackrel{\text{tinyexpr}}{=} 43.4523
+\sqrt{8\text{d}\%} * \ln(5\text{d}8)
+\stackrel{\text{roll}}{\rightarrow}
+\sqrt{342} * \ln(18)
+\stackrel{\text{tinyexpr}}{=} 43.4523
 $$
 
 or even this ncr(4d6, 3d4) *(combinations of n choose r or nCr)*
