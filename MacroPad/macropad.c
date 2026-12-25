@@ -33,7 +33,7 @@
 
 /* MacroPad UI */
 #include "dice_icons.h"
-#include "ws2812.pio.h"
+#include "ws2812.pio.h" // Generated at build time from ws2812.pio 
 
 /* DiceCalc */
 #include "dice_expr.h"
@@ -74,7 +74,7 @@ static const uint KEY_PINS[12] = {1u, 2u, 3u, 4u,  5u,  6u,
 int old_roll_count;
 int old_die;
 
-#define MAX_DICE 12    /* most dice allowed in one term ex. 12d12 */
+#define MAX_DICE 20    /* most dice allowed in one term ex. 20d12 */
 #define DETAIL_LEN 256 /* size of the breakdown buffer, including the '\0' */
 
 /*
@@ -122,9 +122,8 @@ const int die_sides[DIE_COUNT] = {[COIN] = 2, [D4] = 4,   [D6] = 6,
  * so the whole table can live in flash instead of using precious RAM.
  */
 const char *const die_names[DIE_COUNT] = {
-    [COIN] = "c", [D4] = "d4",   [D6] = "d6",
-    [D8] = "d8",     [D10] = "d10", [D12] = "d12",
-    [D16] = "d16",   [D20] = "d20", [D100] = "d100"};
+    [COIN] = "c",  [D4] = "d4",   [D6] = "d6",   [D8] = "d8",    [D10] = "d10",
+    [D12] = "d12", [D16] = "d16", [D20] = "d20", [D100] = "d%"};
 
 /*
     Color setup for the neopixels in the keys

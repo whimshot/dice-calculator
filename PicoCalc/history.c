@@ -93,7 +93,8 @@ const char *hrb_peek(const HistoryRingBuffer *hb, size_t idx)
 */
 void show_history(void)
 {
-    lcd_set_foreground(mauve);
+    lcd_scroll_clear();
+    lcd_set_foreground(white);
     char line[MAX_STRING_LEN];
     for (size_t i = hb.count - 1; hrb_get(&hb, i, line, sizeof(line)); i--)
     {
@@ -103,6 +104,4 @@ void show_history(void)
         lcd_scroll_up();
     }
     lcd_set_foreground(white);
-    // Blank line after the listing.
-    lcd_scroll_up();
 }
