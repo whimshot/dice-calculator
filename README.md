@@ -275,7 +275,7 @@ It builds on a normal PC with no Pico SDK, using a seeded generator so runs are
 repeatable:
 
 ```sh
-pushd tests
+cd tests
 gcc -DDICE_HOST_TEST -I.. -I../external/tinyexpr -I../external/tiny-regex-c \
     test.c ../dice_expr.c ../external/tiny-regex-c/re.c \
     ../external/tinyexpr/tinyexpr.c -lm -o dtest
