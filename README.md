@@ -239,17 +239,20 @@ vendored in `external/`.
 
 The board you pass as `PICO_BOARD` picks the front end:
 
-| `PICO_BOARD`                          | Target    |
-|---------------------------------------|-----------|
-| `pico2`, `pico2_w`                    | PicoCalc  |
-| `pimoroni_pico_plus2_rp2350`, `pimoroni_pico_plus2_w_rp2350` | PicoCalc |
-| `adafruit_macropad_rp2040`            | MacroPad  |
+| `PICO_BOARD`                   | Target                                                      |
+|--------------------------------|-------------------------------------------------------------|
+| `pico2`                        | [ClockworPi PicoCalc](https://www.clockworkpi.com/picocalc) |
+| `pico2_w`                      | [ClockworPi PicoCalc](https://www.clockworkpi.com/picocalc) |
+| `pimoroni_pico_plus2_rp2350`   | [ClockworPi PicoCalc](https://www.clockworkpi.com/picocalc) |
+| `pimoroni_pico_plus2_w_rp2350` | [ClockworPi PicoCalc](https://www.clockworkpi.com/picocalc) |
+| `adafruit_macropad_rp2040`     | [Adafruit MacroPad](https://www.adafruit.com/product/5128)  |
 
 The default is `pimoroni_pico_plus2_w_rp2350`.
 
 ```sh
-mkdir build && cd build
-cmake -DPICO_BOARD=pico2 ..        # or adafruit_macropad_rp2040, ...
+mkdir build
+cd build
+cmake -DPICO_BOARD=pico2 ..
 make -j
 ```
 
