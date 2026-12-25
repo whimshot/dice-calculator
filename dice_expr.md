@@ -52,6 +52,7 @@ Notation is case-insensitive and follows Roll20, Foundry and Avrae conventions.
 | Syntax | Meaning | Example |
 |---|---|---|
 | `NdS` | Roll N dice with S sides (N defaults to 1) | `3d6`, `d20` |
+| `Nc` | Coin flip (N defaults to 1). Tails = 1, Heads = 2. | `3c` |
 | `d%` | Percentile die (d100) | `d%` |
 | `NdF` | Fudge dice: each die is -1, 0 or +1 | `4dF` |
 | `khN` / `klN` | Keep the highest / lowest N dice | `2d20kh1` |

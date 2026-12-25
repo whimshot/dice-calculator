@@ -108,10 +108,10 @@ static const HelpText func[] = {
     {"fac(x)",  "Calculates the factorial of x."},
     {"ncr(n, r)", "Calculates the number of \
         combinations (nCr). Order \
-        does matter (CAT == ACT)"},
+        does not matter (CAT == ACT)"},
     {"npr(n, r)", "Calculates the number of \
         permutations (nPr). Order \
-        does not matter (CAT != ACT)"},
+        does matter (CAT != ACT)"},
     {"e","Euler's number 2.71828"},
     {"pi","3.14159 the ratio of a circle's circumference to its diameter"}
 };

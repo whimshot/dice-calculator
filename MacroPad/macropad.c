@@ -122,7 +122,7 @@ const int die_sides[DIE_COUNT] = {[COIN] = 2, [D4] = 4,   [D6] = 6,
  * so the whole table can live in flash instead of using precious RAM.
  */
 const char *const die_names[DIE_COUNT] = {
-    [COIN] = "coin", [D4] = "d4",   [D6] = "d6",
+    [COIN] = "c", [D4] = "d4",   [D6] = "d6",
     [D8] = "d8",     [D10] = "d10", [D12] = "d12",
     [D16] = "d16",   [D20] = "d20", [D100] = "d100"};
 
@@ -637,7 +637,7 @@ int main(void)
     int die = 0;
     old_roll_count = roll_count;
     old_die = die;
-    double result;
+    double result = 0;
     char expanded[128];
 
     while (true)
