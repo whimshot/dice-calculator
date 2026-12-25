@@ -79,8 +79,7 @@ the expanded expression (in verbose mode) that shows what was rolled.
 Both are compiled into the firmware. At the moment the PicoCalc and MacroPad
 front ends still call the legacy `roll()`; `dice_eval()` is built in and covered
 by the host tests, but is not wired into the user interfaces yet. Everything in
-[section 2](#2-dice-notation) describes `dice_eval()`. The legacy notation is
-summarised in [section 2.4](#24-legacy-roll-notation).
+[section 2](#2-dice-notation) describes `dice_eval()`.
 
 ## 2. Dice notation
 
