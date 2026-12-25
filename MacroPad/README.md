@@ -1,22 +1,22 @@
-# DiceCalc for the MacroPad RP2040
+# DiceCalc for the MacroPad RP2040 (*Dice-O-Pad*)
 
 The [Adafruit MacroPad RP2040](https://www.adafruit.com/product/5128) front end,
-shown on the splash screen as **Dice-O-Pad**.
+shown on the splash screen as ***Dice-O-Pad***.
 
 ## Using it
 
 1. Press a die key to choose the die.
-2. Turn the knob to set how many to roll (1 to 12, wrapping around).
+2. Turn the knob to set how many to roll (1 to 20, wrapping around).
 3. Press `R` to roll. The sum appears on the OLED.
 
 Key layout, as drawn on the OLED:
 
-|       |       |       |
-|-------|-------|-------|
-| Coin  | d4    | d6    |
-| d8    | d10   | d12   |
-| d16   | d20   | d100  |
-| `+`   | `R`   | `-`   |
+|        |       |       |
+|--------|-------|-------|
+| C(oin) | (d)4  | (d)6  |
+| (d)8   | (d)10 | (d)12 |
+| (d)16  | (d)20 | (d)%  |
+| `+`    | `R`   | `-`   |
 
 The d100 key is labelled `%` and the coin key `C`. The `+` and `-` keys and the
 knob's push switch have no function yet. Each key has its own color and

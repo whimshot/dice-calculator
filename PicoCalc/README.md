@@ -17,7 +17,7 @@ description.
 
 ## Keys
 
-| Key           | Action                                           |
+| Function Key  | Action                                           |
 |---------------|--------------------------------------------------|
 | `F1`          | Help                                             |
 | `F2`          | Dice terms (Up/Down scroll, Esc returns)         |
@@ -33,9 +33,9 @@ description.
 
 ## Typed commands
 
-| Command           | Action                  |
-|-------------------|-------------------------|
-| `verb`            | Toggle verbose output   |
+| Command           | Action                   |
+|-------------------|--------------------------|
+| `verb`            | Toggle verbose output    |
 | `bootsel` or `bs` | Reboot into BOOTSEL mode |
 
 ## History
@@ -46,12 +46,12 @@ restores the line you were typing. History starts with one example roll.
 
 ## Files
 
-| File                      | Role                                            |
-|---------------------------|-------------------------------------------------|
+| File                      | Role                                              |
+|---------------------------|---------------------------------------------------|
 | `picocalc.c` / `.h`       | `main()`, screen layout, commands, result display |
-| `read_line.c` / `.h`      | Line editor and function key handling           |
-| `history.c` / `.h`        | History ring buffer                             |
-| `help.c` / `.h`           | Help, dice term and function screens            |
+| `read_line.c` / `.h`      | Line editor and function key handling             |
+| `history.c` / `.h`        | History ring buffer                               |
+| `help.c` / `.h`           | Help, dice term and function screens              |
 
 ## Building
 

@@ -31,7 +31,7 @@ no groups, no alternation, no `{n,m}` repeats and no case-insensitive mode. The
 regex therefore only *locates* candidate terms, and the C parser does the real
 validation. The locating pattern is:
 
-```
+```regex
 \d*[dD][0-9fF%][0-9a-zA-Z!<>=]*
 ```
 
@@ -49,24 +49,24 @@ A few consequences worth knowing:
 
 Notation is case-insensitive and follows Roll20, Foundry and Avrae conventions.
 
-| Syntax | Meaning | Example |
-|---|---|---|
-| `NdS` | Roll N dice with S sides (N defaults to 1) | `3d6`, `d20` |
-| `Nc` | Coin flip (N defaults to 1). Tails = 1, Heads = 2. | `3c` |
-| `d%` | Percentile die (d100) | `d%` |
-| `NdF` | Fudge dice: each die is -1, 0 or +1 | `4dF` |
-| `khN` / `klN` | Keep the highest / lowest N dice | `2d20kh1` |
-| `dhN` / `dlN` | Drop the highest / lowest N dice | `4d6dl1` |
-| `!` | Explode on the maximum face | `3d6!` |
-| `!COND` | Explode on a condition | `3d6!>5` |
-| `!!` | Compounding explode (extra rolls add to the same die) | `3d6!!` |
-| `!p` | Penetrating explode (each extra roll is reduced by 1) | `3d6!p` |
-| `!!p` | Compounding and penetrating | `3d6!!p` |
-| `rCOND` | Reroll while the condition matches | `4d6r1`, `4d6r<=2` |
-| `roCOND` | Reroll once only | `4d6ro1` |
-| `miN` / `maN` | Clamp each die to a minimum / maximum | `4d6mi2`, `3d8ma6` |
-| `>N` `>=N` `<N` `<=N` `=N` | Count successes (comparator required) | `8d10>=7` |
-| `fCOND` | Failures subtract from the success count | `8d10>6f1` |
+| Syntax                     | Meaning                                               | Example            |
+|----------------------------|-------------------------------------------------------|--------------------|
+| `NdS`                      | Roll N dice with S sides (N defaults to 1)            | `3d6`, `d20`       |
+| `Nc`                       | Coin flip (N defaults to 1). Tails = 1, Heads = 2.    | `3c`               |
+| `d%`                       | Percentile die (d100)                                 | `d%`               |
+| `NdF`                      | Fudge dice: each die is -1, 0 or +1                   | `4dF`              |
+| `khN` / `klN`              | Keep the highest / lowest N dice                      | `2d20kh1`          |
+| `dhN` / `dlN`              | Drop the highest / lowest N dice                      | `4d6dl1`           |
+| `!`                        | Explode on the maximum face                           | `3d6!`             |
+| `!COND`                    | Explode on a condition                                | `3d6!>5`           |
+| `!!`                       | Compounding explode (extra rolls add to the same die) | `3d6!!`            |
+| `!p`                       | Penetrating explode (each extra roll is reduced by 1) | `3d6!p`            |
+| `!!p`                      | Compounding and penetrating                           | `3d6!!p`           |
+| `rCOND`                    | Reroll while the condition matches                    | `4d6r1`, `4d6r<=2` |
+| `roCOND`                   | Reroll once only                                      | `4d6ro1`           |
+| `miN` / `maN`              | Clamp each die to a minimum / maximum                 | `4d6mi2`, `3d8ma6` |
+| `>N` `>=N` `<N` `<=N` `=N` | Count successes (comparator required)                 | `8d10>=7`          |
+| `fCOND`                    | Failures subtract from the success count              | `8d10>6f1`         |
 
 A **COND** is an optional comparator (`<`, `<=`, `>`, `>=`, `=`) followed by a
 number. A bare number means "equals", so `r1` is the same as `r=1`.
@@ -79,7 +79,7 @@ term (so `4d6kh3kl1` is rejected).
 Inside one dice term the order is fixed, regardless of how the modifiers were
 written:
 
-```
+```text
 reroll  ->  explode  ->  clamp  ->  keep/drop  ->  sum (or count successes)
 ```
 
@@ -127,14 +127,14 @@ const char   *dice_status_str(dice_status_t status);
 
 ### Status codes
 
-| Code | Meaning |
-|---|---|
-| `DICE_OK` | Success |
-| `DICE_ERR_SYNTAX` | Malformed dice term, such as `4d6k1`, or `f` without a success condition |
-| `DICE_ERR_RANGE` | Count, sides, keep/drop or clamp out of range, such as `4d6kh9` or `0d6` |
-| `DICE_ERR_LOOP` | A reroll or explode condition matches every face, such as `1d6r<=6` or `1d1!` |
-| `DICE_ERR_OVERFLOW` | The expanded expression doesn't fit the buffer |
-| `DICE_ERR_EXPR` | tinyexpr rejected the arithmetic, such as `4d6 +` |
+| Code                | Meaning                                                                       |
+|---------------------|-------------------------------------------------------------------------------|
+| `DICE_OK`           | Success                                                                       |
+| `DICE_ERR_SYNTAX`   | Malformed dice term, such as `4d6k1`, or `f` without a success condition      |
+| `DICE_ERR_RANGE`    | Count, sides, keep/drop or clamp out of range, such as `4d6kh9` or `0d6`      |
+| `DICE_ERR_LOOP`     | A reroll or explode condition matches every face, such as `1d6r<=6` or `1d1!` |
+| `DICE_ERR_OVERFLOW` | The expanded expression doesn't fit the buffer                                |
+| `DICE_ERR_EXPR`     | tinyexpr rejected the arithmetic, such as `4d6 +`                             |
 
 For `DICE_ERR_EXPR`, tinyexpr's error position refers to the *expanded* string,
 not your original input.
@@ -143,13 +143,13 @@ not your original input.
 
 Defined at the top of `dice_expr.c`:
 
-| Constant | Default | Purpose |
-|---|---|---|
-| `MAX_DICE` | 100 | Dice per term |
-| `MAX_SIDES` | 1000 | Sides per die |
-| `MAX_EXPLODE` | 100 | Extra rolls from explosions per term (hard cap) |
-| `MAX_REROLL` | 100 | Reroll attempts per die (hard cap) |
-| `MAX_TERM_LEN` | 48 | Longest dice term, in characters |
+| Constant       | Default | Purpose                                         |
+|----------------|---------|-------------------------------------------------|
+| `MAX_DICE`     | 100     | Dice per term                                   |
+| `MAX_SIDES`    | 1000.   | Sides per die                                   |
+| `MAX_EXPLODE`  | 100     | Extra rolls from explosions per term (hard cap) |
+| `MAX_REROLL`   | 100     | Reroll attempts per die (hard cap)              |
+| `MAX_TERM_LEN` | 48      | Longest dice term, in characters                |
 
 Conditions that would loop forever are rejected up front. The caps are a second
 safety net.
