@@ -34,7 +34,7 @@ Or this sqrt(8d%) * ln(5d8)
 ![Square Root - Natural Log sqrt(8d%) * ln(5d8)](images/sqrt.png)
 
 $$
-\sqrt{8\text{d}\\%} * \ln(5\text{d}8) \stackrel{\text{roll}}{\rightarrow} \sqrt{342} * \ln(18) \stackrel{\text{tinyexpr}}{=} 43.4523
+\sqrt{8\text{d}\%} * \ln(5\text{d}8) \stackrel{\text{roll}}{\rightarrow} \sqrt{342} * \ln(18) \stackrel{\text{tinyexpr}}{=} 43.4523
 $$
 
 or even this ncr(4d6, 3d4) *(combinations of n choose r or nCr)*
@@ -191,15 +191,16 @@ Runs on a Raspberry Pi Pico 2 (or Pimoroni Pico Plus 2 / Plus 2 W) in the
 PicoCalc. Type an expression on the keyboard and press Enter; the result is drawn
 on the 320x320 LCD.
 
-| Command                  | What it does                                       |
-|--------------------------|----------------------------------------------------|
-| `h`, `help`              | Show the help text                                 |
-| `hist`, `history`        | Show past rolls                                    |
-| `v`, `verb`, `verbose`   | Toggle verbose output                              |
-| `scr`, `screenshot`      | Save a screenshot to `/screenshots` on the SD card |
-| `cl`, `clear`            | Clear the screen                                   |
-| `bs`, `bootsel`          | Reboot into BOOTSEL mode                           |
-| `exit`, `quit`, `bye`    | Exit to the loader                                 |
+| Function Key | What it does                                          |
+|--------------|-------------------------------------------------------|
+| `F1`         | Show the help text                                    |
+| `F2`         | Dice Terms.                                           |
+| `F3`         | Math Functions.                                       |
+| `F4`         | Show past rolls                                       |
+| `F5`         | Exit to the loader                                    |
+| `F7`         | Save a screenshot to `SD:/screenshots` on the SD card |
+| `F8`         | Clear the screen                                      |
+| `F9`         | Toggle verbose output                                 |
 
 Line editing: Left and Right move the cursor, Backspace deletes, and Up and Down
 walk through the history of earlier lines (empty lines and immediate repeats are
@@ -268,7 +269,7 @@ It builds on a normal PC with no Pico SDK, using a seeded generator so runs are
 repeatable:
 
 ```sh
-cd tests
+pushd tests
 gcc -DDICE_HOST_TEST -I.. -I../external/tinyexpr -I../external/tiny-regex-c \
     test.c ../dice_expr.c ../external/tiny-regex-c/re.c \
     ../external/tinyexpr/tinyexpr.c -lm -o dtest
@@ -325,8 +326,8 @@ Check each project's repository for its license terms before redistributing.
   - [x] ~~`c`~~
   - [ ] `coin`
 - [ ] Use individual rolls of the form $k$b$n$ to generate
-  an integer of the form $(\overline{d_k d_{k-1}\ldots d_2 d_1 d_0})_n$
-  where $n$ is the base. $3\text{b}6$ would produce a 3-digit
+  an integer of the form $(\overline{d_k d_{k-1} \ldots d_2 d_1 d_0})_n$,
+  a $k$ digit number of base $n$. $3\text{b}6$ would produce a 3-digit
   base-6 integer. See `THOUGHTS.md`.
 
 ## 11. License
