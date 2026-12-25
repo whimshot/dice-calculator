@@ -15,7 +15,7 @@ $4\text{d}6 - 2\text{d}4$
 ![Simplified Format 4d6-2d4](images/4d6-2d4.png)
 
 $$
-4\text{d}6 - 2\text{d}4  \stackrel{\text{roll}}{\rightarrow} 8 - 3 = 5
+4\text{d}6 - 2\text{d}4  \stackrel{\text{roll}}{\rightarrow} 8 - 3 \stackrel{tinyexpr}{=} 5
 $$
 
 **Complex *(Fancy)*** Format
