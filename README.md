@@ -25,7 +25,7 @@ Rolls like this $4\text{d}6\text{dl}1 + 2 * 2 - 1\text{d}4$ are now possible.
 ![Complex Format 4d6dl1 + 2 * 2 - 1d4](images/4d6dl1.png)
 
 $$
-(4\text{d}6\text{dl}1 + 2) * 2 - 1\text{d}4 \stackrel{\text{roll}}{\rightarrow} ((12) + 2) * 2 - (3)
+4\text{d}6\text{dl}1 + 2 * 2 - 1\text{d}4 \stackrel{\text{roll}}{\rightarrow} (12) + 2 * 2 - (3)
 \stackrel{\text{tinyexpr}}{=} 13
 $$
 
@@ -37,7 +37,7 @@ $$
 \sqrt{8\text{d}\char37} * \ln(5\text{d}8)
 \stackrel{\text{roll}}{\rightarrow}
 \sqrt{342} * \ln(18)
-\stackrel{\text{tinyexpr}}{=} 43.4523
+\stackrel{\text{tinyexpr}}{=} 53.4523
 $$
 
 or even this ncr(4d6, 3d4) *(combinations of n choose r or nCr)*
@@ -76,10 +76,8 @@ the expanded expression (in verbose mode) that shows what was rolled.
 |-------------------------------|-----------------------------------------------------------------------------|
 | `dice_expr.c` / `dice_expr.h` | Full notation, arithmetic via tinyexpr. See [`dice_expr.md`](dice_expr.md). |
 
-Both are compiled into the firmware. At the moment the PicoCalc and MacroPad
-front ends still call the legacy `roll()`; `dice_eval()` is built in and covered
-by the host tests, but is not wired into the user interfaces yet. Everything in
-[section 2](#2-dice-notation) describes `dice_eval()`.
+Both the PicoCalc and MacroPad front ends roll with `dice_eval()`. The legacy
+parser is kept in `old_code/` and is not built.
 
 ## 2. Dice notation
 
@@ -172,31 +170,14 @@ else
 
 ### 4.1. PicoCalc
 
-Runs on a Raspberry Pi Pico 2 (or Pimoroni Pico Plus 2 / Plus 2 W) in the
-PicoCalc. Type an expression on the keyboard and press Enter; the result is drawn
-on the 320x320 LCD.
-
-| Function Key | What it does                                          |
-|--------------|-------------------------------------------------------|
-| `F1`         | Show the help text                                    |
-| `F2`         | Dice Terms.                                           |
-| `F3`         | Math Functions.                                       |
-| `F4`         | Show past rolls                                       |
-| `F5`         | Exit to the loader                                    |
-| `F7`         | Save a screenshot to `SD:/screenshots` on the SD card |
-| `F8`         | Clear the screen                                      |
-| `F9`         | Toggle verbose output                                 |
-
-Line editing: Left and Right move the cursor, Backspace deletes, and Up and Down
-walk through the history of earlier lines (empty lines and immediate repeats are
-not stored).
+Runs on a Raspberry Pi Pico 2 or Pico 2 W (or Pimoroni Pico Plus 2 / Plus 2 W) in
+the PicoCalc. Type an expression and press Enter. Keys, commands and history are
+described in [`PicoCalc/README.md`](PicoCalc/README.md).
 
 ### 4.2. MacroPad RP2040
 
-Runs on the Adafruit MacroPad RP2040 with its 128x64 OLED. One key per die
-selects the die type, the rotary encoder sets how many dice to roll, and a
-dedicated roll key (index 10 in `MacroPad/macropad.c`) rolls them. The result is
-shown on the OLED and the key LEDs light as keys are pressed.
+Choose a die with a key, set the count with the knob and press `R`. See
+[`MacroPad/README.md`](MacroPad/README.md).
 
 ## 5. Building
 
@@ -213,9 +194,10 @@ git clone --recurse-submodules <repo-url>
 git submodule update --init --recursive
 ```
 
-The submodules are `external/u8g2`, `external/picocalc-text-starter` and
-`external/picocalc-extras`. tinyexpr, tiny-regex-c and `picocalc_shell.h` are
-vendored in `external/`.
+The submodules in `external/` are `u8g2`, `tinyexpr`, `tiny-regex-c`,
+`picocalc-text-starter`, `picocalc-extras` and `picocalc-shell`. Both targets
+need `picocalc-text-starter`. Its URL in `.gitmodules` uses SSH, so cloning it
+requires a GitHub SSH key.
 
 ### 5.2. Configure and build
 
@@ -272,19 +254,20 @@ deterministic xorshift generator, so never define it in a firmware build.
 Publishing a GitHub release runs `.github/workflows/release.yml`. It builds
 firmware for `adafruit_macropad_rp2040`, `pico2` and
 `pimoroni_pico_plus2_rp2350`, and attaches each `.uf2` to the release named with
-the tag and board, for example `DiceCalc-v1.0.20-pico2.uf2`. Bump the version in
+the tag and board, for example `DiceCalc-v2.0.0-pico2.uf2`. Bump the version in
 `CMakeLists.txt` (`pico_set_program_version`) before tagging.
 
 ## 8. Repository layout
 
 ```text
-dice_expr.c/.h      New evaluator (tiny-regex-c + tinyexpr)
+dice_expr.c/.h      Evaluator (tiny-regex-c + tinyexpr)
 dice_expr.md        Full notation and API reference for dice_expr
-dice.c/.h           Legacy parser and roller
-PicoCalc/           PicoCalc UI, line editor (read_line) and history ring buffer
-MacroPad/           MacroPad UI, die icons, WS2812 PIO program
+detail*.c/.h        Roll detail helpers and hash table
+PicoCalc/           PicoCalc UI, line editor and history (has its own README)
+MacroPad/           MacroPad UI, die icons, WS2812 PIO program (has its own README)
 tests/test.c        Host-side tests for dice_expr
-external/           tinyexpr, tiny-regex-c, picocalc-shell, plus submodules
+old_code/           Legacy parser and roller, not built
+external/           Git submodules
 images/             Screenshots
 THOUGHTS.md         Design notes
 lcd.patch           Patch for the PicoCalc LCD driver
@@ -296,9 +279,8 @@ CMakeLists.txt      Pico SDK build for both targets
 - [picocalc-extras](https://github.com/ctorkildson-netizen/picocalc-extras) for screenshots.
 - [picocalc-text-starter](https://github.com/BlairLeduc/picocalc-text-starter)
   LCD control and display commands.
-- [picocalc-shell](https://github.com/BlairLeduc/picocalc-shell) only
-  `picocalc_shell.h`, taken under the MIT licence (see
-  `external/picocalc-shell/README.md`).
+- [picocalc-shell](https://github.com/BlairLeduc/picocalc-shell) for
+  `picocalc_shell.h` (exit to the loader).
 - [tiny-regex-c](https://github.com/kokke/tiny-regex-c)
 - [tinyexpr](https://github.com/codeplea/tinyexpr), Zlib license.
 - [u8g2](https://github.com/olikraus/u8g2) for the MacroPad OLED.
