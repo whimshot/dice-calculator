@@ -106,8 +106,8 @@ const char *responses[] = {"Say What!?!", "NOPE!", "Are you kidding?!",
     MAX_TOKENS  most tokens parse_dice_expression() will produce
     TOKEN_LEN   size of each token's text buffer, including the terminator
 */
-#define MAX_TOKENS 24
-#define TOKEN_LEN 96
+#define MAX_TOKENS 64
+#define TOKEN_LEN 128
 
 /*
     One piece of a dice expression: either an operator ("+" or "-") or an
@@ -304,7 +304,7 @@ void status_bar(char status[64], bool verbose)
     lcd_set_font(&font_8x10);
 }
 
-static void display(char rollstring[64], double result, char expanded[128],
+static void display(char rollstring[128], double result, char expanded[128],
                     bool verbose)
 {
     Token roll_parts[MAX_TOKENS];     // tokens parsed from the expression
@@ -339,8 +339,8 @@ static void display(char rollstring[64], double result, char expanded[128],
     {
         for (int i = 0; i < num_roll_parts; i += 2)
         {
-            char roll_part[16];
-            char expanded_part[16];
+            char roll_part[32];
+            char expanded_part[32];
             offset = 0;
             if (i == 0)
             {
@@ -405,7 +405,7 @@ int main()
 
     bool expanded = false; // show the generated text under verbose output
     bool verbose = false;  // show per-die results
-    char rollstring[64];   // the line the user typed
+    char rollstring[128];   // the line the user typed
 
     /*
         Start with an empty history, seeded with one example roll so the

@@ -6,8 +6,6 @@ A small, dependency-light dice roller for the
 [Adafruit MacroPad RP2040](https://www.adafruit.com/product/5128), written in C
 on the [Raspberry Pi Pico SDK](https://github.com/raspberrypi/pico-sdk).
 
-![Simple Dice Roll Calculator screen shot](images/DiceCalc-001.bmp)
-
 **Simplified *(Original)*** Format
 
 $4\text{d}6 - 2\text{d}4$
