@@ -216,8 +216,8 @@ static volatile int8_t prev_ab = 0;
  *                once), which is almost certainly contact bounce, so we
  *                ignore it
  */
-static const int8_t QUAD_TABLE[16] = {0, 1, -1, 0,  -1, 0,  0, 1,
-                                      1, 0, 0,  -1, 0,  -1, 1, 0};
+static const int8_t QUAD_TABLE[16] = {0, 1, -1, 0, -1, 0, 0, 1,
+                                      1, 0, 0, -1, 0, -1, 1, 0};
 
 /*
  * GPIO interrupt handler, called on every rising or falling edge of A or B.
@@ -708,7 +708,7 @@ int main(void)
             result = 0;
             snprintf(rollstring, sizeof(rollstring), "%d%s", roll_count,
                      die_names[die]);
-
+            compound = false;
             dirty = true;
         }
 
