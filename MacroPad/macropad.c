@@ -19,6 +19,8 @@
  */
 
 #include <stdarg.h> // va_list, for our printf-style drawing helper
+#include <stdarg.h>
+#include <stdint.h>
 #include <stdio.h>  // vsnprintf()
 #include <string.h> // strlen()
 
@@ -33,7 +35,7 @@
 
 /* MacroPad UI */
 #include "dice_icons.h"
-#include "ws2812.pio.h" // Generated at build time from ws2812.pio 
+#include "ws2812.pio.h" // Generated at build time from ws2812.pio
 
 /* DiceCalc */
 #include "dice_expr.h"
@@ -64,15 +66,15 @@
 
 // GPIO numbers for the 12 key switches, in key order (key 1 is index 0).
 // Each switch connects its pin to ground when pressed.
-static const uint KEY_PINS[12] = {1u, 2u, 3u, 4u,  5u,  6u,
-                                  7u, 8u, 9u, 10u, 11u, 12u};
+static const uint8_t KEY_PINS[12] = {1u, 2u, 3u, 4u,  5u,  6u,
+                                     7u, 8u, 9u, 10u, 11u, 12u};
 
 #define NEOPIXEL_PIN 19
 #define NUM_PIXELS 12
 #define IS_RGBW false
 
-int old_roll_count;
-int old_die;
+uint8_t old_roll_count;
+uint8_t old_die;
 
 #define MAX_DICE 20    /* most dice allowed in one term ex. 20d12 */
 #define DETAIL_LEN 256 /* size of the breakdown buffer, including the '\0' */
@@ -112,9 +114,9 @@ typedef enum
  * Designated initializers ([COIN] = 2) mean the order here doesn't matter
  * and a missing entry would be zero (which would break roll_die).
  */
-const int die_sides[DIE_COUNT] = {[COIN] = 2, [D4] = 4,   [D6] = 6,
-                                  [D8] = 8,   [D10] = 10, [D12] = 12,
-                                  [D16] = 16, [D20] = 20, [D100] = 100};
+const uint8_t die_sides[DIE_COUNT] = {[COIN] = 2, [D4] = 4,   [D6] = 6,
+                                      [D8] = 8,   [D10] = 10, [D12] = 12,
+                                      [D16] = 16, [D20] = 20, [D100] = 100};
 
 /*
  * Display name for each die, used in the roll breakdown, e.g. "D6[4,2]".
@@ -122,7 +124,7 @@ const int die_sides[DIE_COUNT] = {[COIN] = 2, [D4] = 4,   [D6] = 6,
  * so the whole table can live in flash instead of using precious RAM.
  */
 const char *const die_names[DIE_COUNT] = {
-    [COIN] = "c",  [D4] = "d4",   [D6] = "d6",   [D8] = "d8",    [D10] = "d10",
+    [COIN] = "c",  [D4] = "d4",   [D6] = "d6",   [D8] = "d8",  [D10] = "d10",
     [D12] = "d12", [D16] = "d16", [D20] = "d20", [D100] = "d%"};
 
 /*
@@ -199,7 +201,7 @@ static volatile int32_t encoder_steps = 0;
 
 // The previous two-bit encoder state, (A << 1) | B. The handler compares it
 // against the new state to work out which way the encoder turned.
-static volatile uint8_t prev_ab = 0;
+static volatile int8_t prev_ab = 0;
 
 /*
  * Quadrature state transition table.
@@ -438,8 +440,10 @@ static void set_encoder_position(int p)
 //   left  : 3 columns x 4 rows of key boxes (filled box = pressed)
 //   x=66  : vertical divider
 //   right : encoder title, switch state, raw steps, detents
-static void draw_screen(const bool key_down[12], int32_t rolls, int32_t die,
-                        int result)
+// static void draw_screen(const bool key_down[12], int32_t rolls, int32_t die,
+//                         int result)
+static void draw_screen(const bool key_down[12], char compound_roll[16],
+                        char rollstring[16], int result)
 {
     // u8g2 draws into a RAM framebuffer; nothing reaches the display until
     // u8g2_SendBuffer() at the end. Start each frame from a blank buffer.
@@ -482,7 +486,10 @@ static void draw_screen(const bool key_down[12], int32_t rolls, int32_t die,
     u8g2_DrawVLine(&u8g2, 66, 3, 58); // x, y, length
 
     /* ---- Right side: Roll ---- */
-    u8g2_printf(&u8g2, 72, 16, "%ld%s", rolls, die_names[die]);
+    // u8g2_printf(&u8g2, 72, 16, "%ld%s", rolls, die_names[die]);
+    char roll[16];
+    snprintf(roll, sizeof(roll), "%s%s", compound_roll, rollstring);
+    u8g2_printf(&u8g2, 72, 16, "%s", roll);
 
     u8g2_printf(&u8g2, 72, 60, "Sum: %d", result);
 
@@ -514,34 +521,8 @@ static void wait_for_encoder_click(void)
     sleep_ms(10);
 }
 
-/* ------------------------------------------------------------------------
- * Main program
- * ------------------------------------------------------------------------ */
-
-int main(void)
+void splash_screen(void)
 {
-    stdio_init_all(); // enable USB/UART serial (printf output, if wanted)
-
-    // Setup NeoPixels
-
-    PIO pio = pio0;
-    uint sm = 0;
-    uint offset = pio_add_program(pio, &ws2812_program);
-    ws2812_program_init(pio, sm, offset, NEOPIXEL_PIN, 800000, IS_RGBW);
-
-    // ---- Display setup ---------------------------------------------------
-    // Initialize U8g2 with full 1024-byte framebuffer (_f). The Setup
-    // function is specific to our display controller and size, and it wires
-    // in our two callbacks above.
-    u8g2_Setup_sh1106_128x64_noname_f(
-        &u8g2,
-        U8G2_R0, // Rotation: U8G2_R0 (normal), U8G2_R2 (180 deg)
-        u8x8_byte_pico_hw_spi, u8x8_gpio_and_delay_pico);
-
-    u8g2_InitDisplay(
-        &u8g2); // Runs init sequence (display starts in sleep mode)
-    u8g2_SetPowerSave(&u8g2, 0); // Wakes up display
-
     // Draw test screen (splash). Drawing happens in the RAM buffer;
     // SendBuffer makes it visible.
     u8g2_ClearBuffer(&u8g2);
@@ -561,6 +542,27 @@ int main(void)
              PICO_PROGRAM_VERSION_STRING);
     u8g2_DrawStr(&u8g2, 4, 60, version_string);
     u8g2_SendBuffer(&u8g2);
+}
+
+void macropad_init(PIO pio, uint8_t sm, uint8_t offset)
+{
+    // Setup NeoPixels
+    ws2812_program_init(pio, sm, offset, NEOPIXEL_PIN, 800000, IS_RGBW);
+
+    // ---- Display setup ---------------------------------------------------
+    // Initialize U8g2 with full 1024-byte framebuffer (_f). The Setup
+    // function is specific to our display controller and size, and it wires
+    // in our two callbacks above.
+    u8g2_Setup_sh1106_128x64_noname_f(
+        &u8g2,
+        U8G2_R0, // Rotation: U8G2_R0 (normal), U8G2_R2 (180 deg)
+        u8x8_byte_pico_hw_spi, u8x8_gpio_and_delay_pico);
+
+    u8g2_InitDisplay(
+        &u8g2); // Runs init sequence (display starts in sleep mode)
+    u8g2_SetPowerSave(&u8g2, 0); // Wakes up display
+
+    splash_screen();
 
     // Blank the buffer for later. The splash stays visible on the display
     // because we have not sent this empty buffer.
@@ -611,6 +613,21 @@ int main(void)
                                        true, &encoder_irq_callback);
     gpio_set_irq_enabled(ENC_B_PIN, GPIO_IRQ_EDGE_RISE | GPIO_IRQ_EDGE_FALL,
                          true);
+}
+
+/* ------------------------------------------------------------------------
+ * Main program
+ * ------------------------------------------------------------------------ */
+
+int main(void)
+{
+    stdio_init_all(); // enable USB/UART serial (printf output, if wanted)
+
+    PIO pio = pio0;
+    uint8_t sm = 0;
+    uint8_t offset = pio_add_program(pio, &ws2812_program);
+
+    macropad_init(pio, sm, offset);
 
     // ---- Main loop state -------------------------------------------------
     // The main loop keeps its own copy of everything shown on screen, so it
@@ -620,24 +637,22 @@ int main(void)
     int pos = 0;                 // last encoder position (0-8) we drew
     bool dirty = true; // true = screen needs redrawing; start true to draw once
                        // at startup
-
-    // Let the splash screen show for a moment before the status screen replaces
-    // it
-
-    // wait_for_encoder_click();
-
-    sleep_ms(3000);
-
-    encoder_steps = 0;
-    bool roll_count_selected = false;
-
-    char rollstring[64];
-    int roll_count = 1;
-    int die = 0;
+    char compound_roll[64] = "";
+    char rollstring[64] = "";
+    uint8_t roll_count = 1;
+    uint8_t die = 0;
     old_roll_count = roll_count;
     old_die = die;
     double result = 0;
     char expanded[128];
+    bool compound = false;
+    encoder_steps = 0;
+    bool roll_count_selected = false;
+
+    // Let the splash screen show for a moment before the status screen replaces
+    // it
+
+    sleep_ms(3000);
 
     while (true)
     {
@@ -685,6 +700,15 @@ int main(void)
                 sleep_ms(10);
             sleep_ms(10);
 
+            strcpy(compound_roll, "");
+            roll_count = 1;
+            die = 0;
+            encoder_steps = 0;
+            set_encoder_position(0);
+            result = 0;
+            snprintf(rollstring, sizeof(rollstring), "%d%s", roll_count,
+                     die_names[die]);
+
             dirty = true;
         }
 
@@ -717,10 +741,30 @@ int main(void)
         {
             if (key_down[10])
             {
+                char roll[16];
+                snprintf(roll, sizeof(roll), "%s%s", compound_roll, rollstring);
+
                 dice_status_t s =
-                    dice_eval(rollstring, &result, expanded, sizeof(expanded));
+                    dice_eval(roll, &result, expanded, sizeof(expanded));
             }
-            draw_screen(key_down, roll_count, die, result);
+            if (key_down[9] || key_down[11])
+            {
+                if (!compound)
+                {
+                    compound = !compound;
+                    if (key_down[9])
+                    {
+                        snprintf(compound_roll, sizeof(compound_roll), "%d%s%c",
+                                 roll_count, die_names[die], '+');
+                    }
+                    else if (key_down[11])
+                    {
+                        snprintf(compound_roll, sizeof(compound_roll), "%d%s%c",
+                                 roll_count, die_names[die], '-');
+                    }
+                }
+            }
+            draw_screen(key_down, compound_roll, rollstring, result);
             light_up_keys(pio, sm, key_down);
             dirty = false;
         }
