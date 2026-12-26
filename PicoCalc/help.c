@@ -20,6 +20,9 @@
 #include "drivers/keyboard.h"
 #include "drivers/lcd.h"
 
+/* picocalc-extras */
+#include "screenshot/lcdshot.h" //lcd_screenshot()
+
 /* PicoCalc UI */
 #include "picocalc.h"
 #include "read_line.h"
@@ -359,7 +362,12 @@ void func_screen(void)
         case KEY_ESC:
             scrolling = false;
             break;
+        case KEY_F7:
+            char saved[80];
+            lcd_screenshot(PICO_PROGRAM_NAME, saved, sizeof(saved));
+            break;
         }
+
     }
     lcd_scroll_up();
     lcd_enable_cursor(true);
@@ -413,6 +421,10 @@ void dice_screen(void)
             break;
         case KEY_ESC:
             scrolling = false;
+            break;
+        case KEY_F7:
+            char saved[80];
+            lcd_screenshot(PICO_PROGRAM_NAME, saved, sizeof(saved));
             break;
         }
     }
