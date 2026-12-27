@@ -687,7 +687,7 @@ const char *dice_status_str(dice_status_t s)
     case DICE_ERR_RANGE:
         return "dice value out of range";
     case DICE_ERR_LOOP:
-        return "condition matches every face (would loop forever)";
+        return "condition matches every face (an infinite loop)";
     case DICE_ERR_OVERFLOW:
         return "expression too long";
     case DICE_ERR_EXPR:

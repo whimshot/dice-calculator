@@ -252,11 +252,11 @@ void setup_split_screen(void)
     lcd_solid_rectangle(dark_grey, 0, 300, 320, 20);
     char fkey_bar[64];
     lcd_set_font(&font_5x10);
-    snprintf(fkey_bar, sizeof(fkey_bar), "%8s | %13s | %12s | %10s | %7s",
+    snprintf(fkey_bar, sizeof(fkey_bar), " %-7s | %-13s | %-12s | %-10s | %-7s",
              "F1 HELP", "F2 DICE TERMS", "F3 FUNCTIONS", "F4 HISTORY",
              "F5 QUIT");
     lcd_putstr(0, MAX_ROW - 1, fkey_bar);
-    snprintf(fkey_bar, sizeof(fkey_bar), "%8s | %13s | %12s | %10s | %7s", "F6",
+    snprintf(fkey_bar, sizeof(fkey_bar), " %-7s | %-13s | %-12s | %-10s | %-7s", "F6",
              "F7 SCREENSHOT", "F8 CLEAR", "F9 VERBOSE", "F10");
     lcd_putstr(0, MAX_ROW, fkey_bar);
     lcd_set_font(&font_8x10);

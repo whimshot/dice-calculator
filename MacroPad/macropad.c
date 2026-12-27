@@ -216,8 +216,8 @@ static volatile int8_t prev_ab = 0;
  *                once), which is almost certainly contact bounce, so we
  *                ignore it
  */
-static const int8_t QUAD_TABLE[16] = {0, 1, -1, 0, -1, 0, 0, 1,
-                                      1, 0, 0, -1, 0, -1, 1, 0};
+static const int8_t QUAD_TABLE[16] = {0, 1, -1, 0,  -1, 0,  0, 1,
+                                      1, 0, 0,  -1, 0,  -1, 1, 0};
 
 /*
  * GPIO interrupt handler, called on every rising or falling edge of A or B.
@@ -457,20 +457,24 @@ static void draw_screen(const bool key_down[12], char compound_roll[16],
     {
         int x = 4 + (i % 3) * 20; // 20 px pitch, 18 px wide boxes
         int y = 3 + (i / 3) * 15; // 15 px pitch, 13 px tall boxes
-        // Center the label in the 18 px box: one digit is 6 px wide
-        // (6 px margin each side), two digits are 12 px (3 px each side).
-        // int label_x = x + (i + 1 < 10 ? 6 : 3);
+
+        /*
+            Center the label in the 18 px box: one digit is 6 px wide
+            (6 px margin each side), two digits are 12 px (3 px each side).
+        */
         int label_x = x + (6 / strlen(keys[i]));
         int label_y = y + 10; // text baseline, near the bottom of the box
 
         if (key_down[i])
         {
-            // Pressed: solid box with the number cut out of it. White text
-            // on a white box would be invisible, so temporarily draw in the
-            // background color (0), then switch back (1).
+            /*
+                Pressed: solid box with the number cut out of it. White
+                text on a white box would be invisible, so temporarily draw in
+                the background color (0), then switch back (1).
+            */
             u8g2_DrawBox(&u8g2, x, y, 18, 13);
-            u8g2_SetDrawColor(&u8g2,
-                              0); // draw the number in the background color
+            /* draw the number in the background color */
+            u8g2_SetDrawColor(&u8g2, 0);
             u8g2_printf(&u8g2, label_x, label_y, "%s", keys[i]);
             u8g2_SetDrawColor(&u8g2, 1);
         }
@@ -486,12 +490,13 @@ static void draw_screen(const bool key_down[12], char compound_roll[16],
     u8g2_DrawVLine(&u8g2, 66, 3, 58); // x, y, length
 
     /* ---- Right side: Roll ---- */
-    // u8g2_printf(&u8g2, 72, 16, "%ld%s", rolls, die_names[die]);
+
+   s    u8g2_printf(&u8g2, 70, 12, "Roll:");
     char roll[16];
     snprintf(roll, sizeof(roll), "%s%s", compound_roll, rollstring);
-    u8g2_printf(&u8g2, 72, 16, "%s", roll);
-
-    u8g2_printf(&u8g2, 72, 60, "Sum: %d", result);
+    u8g2_printf(&u8g2, 70, 24, "%s", roll);
+    u8g2_printf(&u8g2, 70, 48, "Sum:");
+    u8g2_printf(&u8g2, 70, 60, "%d", result);
 
     // Push the finished framebuffer to the display over SPI.
     u8g2_SendBuffer(&u8g2);

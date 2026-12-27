@@ -48,7 +48,8 @@ From the repository root (see the [main README](../README.md#5-building) for
 prerequisites):
 
 ```sh
-cmake -S . -B build-macropad -DPICO_BOARD=adafruit_macropad_rp2040
+cmake -S . -B build-macropad \
+-DPICO_BOARD=adafruit_macropad_rp2040
 cmake --build build-macropad -j
 ```
 
