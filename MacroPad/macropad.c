@@ -491,7 +491,7 @@ static void draw_screen(const bool key_down[12], char compound_roll[16],
 
     /* ---- Right side: Roll ---- */
 
-   s    u8g2_printf(&u8g2, 70, 12, "Roll:");
+    u8g2_printf(&u8g2, 70, 12, "Roll:");
     char roll[16];
     snprintf(roll, sizeof(roll), "%s%s", compound_roll, rollstring);
     u8g2_printf(&u8g2, 70, 24, "%s", roll);

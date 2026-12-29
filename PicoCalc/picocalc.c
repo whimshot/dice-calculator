@@ -345,13 +345,13 @@ static void display(char rollstring[128], double result, char expanded[128],
             if (i == 0)
             {
                 lcd_set_foreground(spring_bouquet);
-                snprintf(roll_part, sizeof(roll_part), "%-2s%s", "",
+                snprintf(roll_part, sizeof(roll_part), "%s",
                          roll_parts[i].value);
                 lcd_putstr(offset, SCROLL_BOTTOM, roll_part);
                 if (verbose)
                 {
                     lcd_set_foreground(mustard);
-                    snprintf(expanded_part, sizeof(expanded_part), "%-2s%s", "",
+                    snprintf(expanded_part, sizeof(expanded_part), "%s",
                              expanded_parts[i].value);
                     offset = NARROW_SCREEN - strlen(expanded_part);
                     lcd_putstr(offset, SCROLL_BOTTOM, expanded_part);

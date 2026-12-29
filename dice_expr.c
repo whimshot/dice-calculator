@@ -43,9 +43,11 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "detail_table.h"
 #include "re.h"       /* tiny-regex-c */
 #include "tinyexpr.h" /* tinyexpr     */
+
+#include "detail.h"
+#include "detail_table.h"
 
 /* ========================================================================== */
 /* Random numbers                                                             */
@@ -502,8 +504,10 @@ static dice_status_t eval_term(term_t *t, int *out)
     for (int i = 0; i < n; i++)
         pool[i] = roll_die(t);
 
-    /* 1. Rerolls. "r" repeats while the condition holds (capped); "ro" does one
-     *    reroll and keeps whatever comes up, even if it matches again. */
+    /*
+        1. Rerolls. "r" repeats while the condition holds (capped); "ro" does
+       one reroll and keeps whatever comes up, even if it matches again.
+     */
     if (t->reroll)
     {
         for (int i = 0; i < n; i++)
@@ -518,12 +522,14 @@ static dice_status_t eval_term(term_t *t, int *out)
         }
     }
 
-    /* 2. Explosions. Each original die keeps rolling while its latest *raw*
-     *    roll matches the condition (also when penetrating, where the value
-     *    added is raw - 1 but the explode check still uses the raw roll).
-     *      !!  compounding: extra rolls are added to the same die.
-     *      !   standard:    each extra roll becomes a new die in the pool.
-     *    MAX_EXPLODE bounds the total extra rolls for the whole term. */
+    /*
+        2. Explosions. Each original die keeps rolling while its latest *raw*
+        roll matches the condition (also when penetrating, where the value
+        added is raw - 1 but the explode check still uses the raw roll).
+            !!  compounding: extra rolls are added to the same die.
+            !   standard:    each extra roll becomes a new die in the pool.
+        MAX_EXPLODE bounds the total extra rolls for the whole term.
+    */
     if (t->explode)
     {
         int extra = 0;
@@ -543,8 +549,10 @@ static dice_status_t eval_term(term_t *t, int *out)
         }
     }
 
-    /* 3. Per-die clamp. Done after explosions so "ma5!" on a d6 still explodes
-     *    (the explode check above used the unclamped roll). */
+    /*
+        3. Per-die clamp. Done after explosions so "ma5!" on a d6 still explodes
+        (the explode check above used the unclamped roll).
+     */
     for (int i = 0; i < n; i++)
     {
         if (t->has_min && pool[i] < t->min)
@@ -553,8 +561,10 @@ static dice_status_t eval_term(term_t *t, int *out)
             pool[i] = t->max;
     }
 
-    /* 4. Keep / drop. Sort ascending (insertion sort; n <= 200), then select a
-     *    window [from, to) of the sorted pool. */
+    /*
+        4. Keep / drop. Sort ascending (insertion sort; n <= 200), then select a
+        window [from, to) of the sorted pool.
+    */
     for (int i = 1; i < n; i++)
     {
         int v = pool[i], j = i - 1;
@@ -584,23 +594,34 @@ static dice_status_t eval_term(term_t *t, int *out)
         break;
     }
 
-    /* 5. Reduce: either sum the kept dice, or (if a success condition was
-     *    given) count successes and subtract failures. */
+    /*
+        5. Reduce: either sum the kept dice, or (if a success condition was
+        given) count successes and subtract failures.
+    */
     int total = 0;
+    rmit("d%d[", t->sides);
     for (int i = from; i < to; i++)
     {
         if (t->succ.set)
         {
             if (cond_match(&t->succ, pool[i]))
+            {
                 total++;
+                rmit("%d,", 1);
+            }
             if (t->fail.set && cond_match(&t->fail, pool[i]))
+            {
                 total--;
+                rmit("%d,", -1);
+            }
         }
         else
         {
             total += pool[i];
+            rmit("%d,", pool[i]);
         }
     }
+    rmit("]");
     *out = total;
     return DICE_OK;
 }
@@ -705,7 +726,9 @@ dice_status_t dice_eval(const char *input, double *result, char *expanded,
     size_t len = 0;
 
     if (cap == 0)
+    {
         return DICE_ERR_OVERFLOW;
+    }
     buf[0] = '\0';
 
     /*
@@ -723,28 +746,39 @@ dice_status_t dice_eval(const char *input, double *result, char *expanded,
 
         /* Text before the term passes through untouched. */
         if (!append(buf, cap, &len, p, (size_t)idx))
+        {
             return DICE_ERR_OVERFLOW;
+        }
 
         /* Copy the term into its own NUL-terminated buffer for the parser. */
         if (mlen >= MAX_TERM_LEN)
+        {
             return DICE_ERR_SYNTAX;
+        }
         char termstr[MAX_TERM_LEN];
         memcpy(termstr, p + idx, (size_t)mlen);
         termstr[mlen] = '\0';
 
         term_t t;
         if (!parse_term(termstr, &t))
+        {
             return DICE_ERR_SYNTAX;
+        }
 
         int roll;
         dice_status_t st = eval_term(&t, &roll);
+        // printf("%s\n", get_detail());
         if (st != DICE_OK)
+        {
             return st;
+        }
 
         char num[16];
         int nl = snprintf(num, sizeof num, "(%d)", roll);
         if (!append(buf, cap, &len, num, (size_t)nl))
+        {
             return DICE_ERR_OVERFLOW;
+        }
 
         /* Continue in the *original* text, so results are never rescanned. */
         p += idx + mlen;
@@ -752,14 +786,18 @@ dice_status_t dice_eval(const char *input, double *result, char *expanded,
 
     /* Whatever follows the last dice term. */
     if (!append(buf, cap, &len, p, strlen(p)))
+    {
         return DICE_ERR_OVERFLOW;
+    }
 
     /* Hand the now dice-free expression to tinyexpr. te_interp() sets `err` to
      * the 1-based error position (in the *expanded* string) on failure. */
     int err = 0;
     double v = te_interp(buf, &err);
     if (err)
+    {
         return DICE_ERR_EXPR;
+    }
     *result = v;
     return DICE_OK;
 }

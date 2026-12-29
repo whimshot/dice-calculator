@@ -9,15 +9,18 @@
 #include "detail.h"
 #include "detail_table.h" // hash table for roll details
 
+size_t roll_detail_left = 128;
+char *roll_detail; 
+
 /* Tells the compiler this works like printf so it can check format strings. */
-static void rmit(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
-static void bmit(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
+void rmit(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
+// static void bmit(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 
 /*
  * printf-style append to the roll detail buffer. Silently truncates when the
  * buffer is full, so a long expression can never overflow it.
  */
-static void rmit(const char *fmt, ...)
+void rmit(const char *fmt, ...)
 {
     // No room left (we always keep 1 byte for the '\0'), nothing to do.
     if (roll_detail_left <= 1)
@@ -45,26 +48,31 @@ static void rmit(const char *fmt, ...)
  * printf-style append to the m digit base n detail buffer. Silently truncates
  * when the buffer is full, so a long expression can never overflow it.
  */
-static void bmit(const char *fmt, ...)
+// static void bmit(const char *fmt, ...)
+// {
+//     // No room left (we always keep 1 byte for the '\0'), nothing to do.
+//     if (base_detail_left <= 1)
+//         return;
+
+//     va_list ap;
+//     va_start(ap, fmt);
+//     // vsnprintf returns how many characters it WANTED to write, which can
+//     // be more than what actually fit.
+//     int n = vsnprintf(base_detail, base_detail_left, fmt, ap);
+//     va_end(ap);
+
+//     if (n < 0) // encoding error, ignore
+//         return;
+//     if ((size_t)n >=
+//         base_detail_left) // output was cut short, clamp to what fit
+//         n = (int)base_detail_left - 1;
+
+//     // Advance the write cursor so the next bmit() appends after this one.
+//     base_detail += n;
+//     base_detail_left -= n;
+// }
+
+char *get_detail(void)
 {
-    // No room left (we always keep 1 byte for the '\0'), nothing to do.
-    if (base_detail_left <= 1)
-        return;
-
-    va_list ap;
-    va_start(ap, fmt);
-    // vsnprintf returns how many characters it WANTED to write, which can
-    // be more than what actually fit.
-    int n = vsnprintf(base_detail, base_detail_left, fmt, ap);
-    va_end(ap);
-
-    if (n < 0) // encoding error, ignore
-        return;
-    if ((size_t)n >=
-        base_detail_left) // output was cut short, clamp to what fit
-        n = (int)base_detail_left - 1;
-
-    // Advance the write cursor so the next bmit() appends after this one.
-    base_detail += n;
-    base_detail_left -= n;
+    return roll_detail;
 }
