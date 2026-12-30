@@ -3,7 +3,7 @@
 	url = https://github.com/olikraus/u8g2.git
 [submodule "external/picocalc-text-starter"]
 	path = external/picocalc-text-starter
-	url = git@github.com:whimshot/picocalc-text-starter.git
+	url = https://github.com/BlairLeduc/picocalc-text-starter.git
 [submodule "external/picocalc-extras"]
 	path = external/picocalc-extras
 	url = https://github.com/ctorkildson-netizen/picocalc-extras.git
