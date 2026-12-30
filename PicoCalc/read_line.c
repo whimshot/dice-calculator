@@ -30,8 +30,10 @@
 
 /* picocalc-text-starter */
 #include "drivers/lcd.h" // MAX_ROW, lcd_erase_line(), lcd_putstr(), lcd_move_cursor()
+#if PICO_RP2350 // functions that only work on RP2350 based boards
 /* picocalc-shell */
 #include "external/picocalc-shell/include/picocalc_shell.h"
+#endif
 /* picocalc-extras */
 #include "screenshot/lcdshot.h" //lcd_screenshot()
 
@@ -392,10 +394,12 @@ char *read_line(char *buf, size_t size, const HistoryRingBuffer *hb,
             lcd_move_cursor(INPUT_COLUMN + (int)pos, INPUT_ROW);
             redraw_input(buf, pos);
         }
+#if PICO_RP2350 // functions that only work on RP2350 based boards
         if (c == 0x85)
         {
             picocalc_shell_exit();
         }
+#endif
         /*
             --- Take Screenshot ---
             Take screenshot.  The screenshot get saved in
