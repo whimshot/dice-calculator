@@ -25,6 +25,8 @@
 #include "pico/stdlib.h" // stdio_init_all(), sleep_ms()
 #include "pico/rand.h"   // get_rand_32(): hardware-seeded random numbers
 #include "pico/bootrom.h"
+#include "hardware/watchdog.h"
+#include "hardware/structs/watchdog.h"
 
 /* PicoCalc UI */
 #include "PicoCalc/read_line.h"
@@ -43,6 +45,21 @@
 
 /* DiceCalc */
 #include "dice_expr.h"
+
+#define PICOCALC_BL_MAGIC 0xe98cc638
+#define BOOT_SD           1
+
+void exit_to_picocalc_menu(void) {
+    watchdog_hw->scratch[1] = BOOT_SD;
+    watchdog_hw->scratch[2] = 0;
+    watchdog_hw->scratch[0] = PICOCALC_BL_MAGIC;
+
+    // Trigger an immediate watchdog reset
+    watchdog_reboot(0, 0, 0);
+    while (1) {
+        tight_loop_contents();
+    }
+}
 
 /*
     Flag shared with the keyboard/line-reading code. It is volatile because it

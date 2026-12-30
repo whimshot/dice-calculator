@@ -44,5 +44,6 @@ extern "C"
     extern const uint8_t INPUT_START_COLUMN;
 
     void status_bar(char rollstring[64], bool verbose);
+    void exit_to_picocalc_menu(void);
 
 #endif // PICOCALC_H

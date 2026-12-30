@@ -45,8 +45,10 @@
 
 // The LCD row the input line is drawn on (the bottom row of the screen).
 const int INPUT_ROW = MAX_ROW - 2;
-// The column where the text starts. Columns 0 and 1 are left free so a
-// prompt or marker can be drawn to the left of the user's text.
+/*
+    The column where the text starts. Columns 0 and 1 are left free so a
+    prompt or marker can be drawn to the left of the user's text.
+*/
 const int INPUT_COLUMN = 2;
 
 /*
@@ -394,12 +396,18 @@ char *read_line(char *buf, size_t size, const HistoryRingBuffer *hb,
             lcd_move_cursor(INPUT_COLUMN + (int)pos, INPUT_ROW);
             redraw_input(buf, pos);
         }
-#if PICO_RP2350 // functions that only work on RP2350 based boards
+        /*
+            Exit to the shell based on what kind of chip is
+            being used.
+        */
         if (c == 0x85)
         {
+#if PICO_RP2350 // Exit to shell on RP2350 based boards
             picocalc_shell_exit();
-        }
+#elif PICO_RP2040 // Exit to shell on RP2040 based boards
+            exit_to_picocalc_menu();
 #endif
+        } // End of call to exit
         /*
             --- Take Screenshot ---
             Take screenshot.  The screenshot get saved in

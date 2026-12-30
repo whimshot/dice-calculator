@@ -144,7 +144,7 @@ add_library(fatfs STATIC
 target_include_directories(fatfs PUBLIC ${FATFS_DIR})
 
 pico_set_program_name(DiceCalc "DiceCalc")
-pico_set_program_version(DiceCalc "2.0.2")
+pico_set_program_version(DiceCalc "2.0.3")
 
 target_compile_definitions(DiceCalc PRIVATE PICO_STACK_SIZE=0x1000)
 
@@ -188,6 +188,7 @@ if( PICO_BOARD STREQUAL "pico2" OR
             hardware_pio
             hardware_powman
             hardware_spi
+            hardware_watchdog
             pico_float
             pico_printf
             pico_rand
