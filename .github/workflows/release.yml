@@ -17,6 +17,8 @@ jobs:
         include:
           - board: adafruit_macropad_rp2040
             platform: rp2040
+          - board: pico
+            platform: rp2040
           - board: pico2
             platform: rp2350
           - board: pimoroni_pico_plus2_rp2350
