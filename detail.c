@@ -1,89 +1,84 @@
 /*
-    detail.c - implementation of the roll detail buffer (see detail.h).
+    detail.c - implementation of the roll detail buffer. See detail.h for what
+               it is for and how to call it.
 
-    base_detail / base_detail_left are declared in detail.h but not defined
-    here; the code that would use them (bmit) is commented out.
+    The buffer is a fixed array plus a count of the characters in it:
+
+        index:   0   1   2   3   4   5   6   7  ...  255
+        buffer:  d   6   [   4   ,  \0   ?   ?  ...   ?
+                                     ^
+                                     used = 5 (the next append starts here)
+
+    Invariant, true between calls:
+
+        used < DETAIL_SIZE   and   buffer[used] == '\0'
 */
-#include <ctype.h>  // isspace(), isdigit()
-#include <stdarg.h> // va_list, for our printf-style drawing helper
-#include <stdio.h> // vsnpintf
-#include <stdlib.h>
+#include <stdarg.h> /* va_list, va_start, va_end */
+#include <stdio.h>  /* vsnprintf() */
 
 #include "detail.h"
-#include "detail_table.h" // hash table for roll details
-
-/* Bytes still free. 128 is the intended size of the caller's buffer. */
-size_t roll_detail_left = 128;
-/* Next byte to write. Starts as NULL until someone assigns a buffer. */
-char *roll_detail; 
-
-/* Tells the compiler this works like printf so it can check format strings. */
-void rmit(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
-// The disabled function below is a twin of rmit() for a second buffer.
-// static void bmit(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 
 /*
- * printf-style append to the roll detail buffer. Silently truncates when the
- * buffer is full, so a long expression can never overflow it.
- */
-void rmit(const char *fmt, ...)
+    "static" at file scope hides these from other source files. Static storage
+    also starts out as all zeros, so the buffer is already a valid empty string
+    before the first detail_reset().
+*/
+static char buffer[DETAIL_SIZE]; /* the recorded text                    */
+static size_t used = 0;          /* characters stored, excluding the '\0' */
+
+void detail_reset(void)
 {
-    // No room left (we always keep 1 byte for the '\0'), nothing to do.
-    if (roll_detail_left <= 1)
-        return;
-
-    va_list ap;
-    va_start(ap, fmt);
-    // vsnprintf returns how many characters it WANTED to write, which can
-    // be more than what actually fit.
-    int n = vsnprintf(roll_detail, roll_detail_left, fmt, ap);
-    va_end(ap);
-
-    if (n < 0) // encoding error, ignore
-        return;
-    if ((size_t)n >=
-        roll_detail_left) // output was cut short, clamp to what fit
-        n = (int)roll_detail_left - 1;
-
-    // Advance the write cursor so the next rmit() appends after this one.
-    roll_detail += n;
-    roll_detail_left -= n;
+    /*
+        There is no need to clear the whole array. Ending the string at
+        position 0 is enough, and later appends overwrite the old bytes.
+    */
+    used = 0;
+    buffer[0] = '\0';
 }
 
-/*
- * printf-style append to the m digit base n detail buffer. Silently truncates
- * when the buffer is full, so a long expression can never overflow it.
- */
-// static void bmit(const char *fmt, ...)
-// {
-//     // No room left (we always keep 1 byte for the '\0'), nothing to do.
-//     if (base_detail_left <= 1)
-//         return;
-
-//     va_list ap;
-//     va_start(ap, fmt);
-//     // vsnprintf returns how many characters it WANTED to write, which can
-//     // be more than what actually fit.
-//     int n = vsnprintf(base_detail, base_detail_left, fmt, ap);
-//     va_end(ap);
-
-//     if (n < 0) // encoding error, ignore
-//         return;
-//     if ((size_t)n >=
-//         base_detail_left) // output was cut short, clamp to what fit
-//         n = (int)base_detail_left - 1;
-
-//     // Advance the write cursor so the next bmit() appends after this one.
-//     base_detail += n;
-//     base_detail_left -= n;
-// }
-
-/*
- * Accessor for the detail buffer. Because rmit() advances roll_detail, this
- * returns the end of the text written so far. To read the text, keep your
- * own pointer to the start of the buffer.
- */
-char *get_detail(void)
+void rmit(const char *fmt, ...)
 {
-    return roll_detail;
+    /*
+        Space remaining, including the byte for the terminator. The invariant
+        makes this at least 1, so the subtraction cannot wrap around.
+    */
+    size_t left = sizeof(buffer) - used;
+
+    /*
+        rmit() takes a variable number of arguments, so it cannot pass them to
+        snprintf() directly. va_start() collects everything after fmt into ap,
+        and vsnprintf() is the version of snprintf() that accepts it.
+
+        vsnprintf() writes at most "left" bytes, including the '\0'. With
+        left == 1 (buffer full) it writes only the '\0'.
+    */
+    va_list ap;
+    va_start(ap, fmt);
+    int n = vsnprintf(buffer + used, left, fmt, ap);
+    va_end(ap); /* every va_start() needs a matching va_end() */
+
+    /*
+        A negative result means formatting failed. The buffer contents at the
+        write position are then unreliable, so restore the terminator there
+        and leave "used" unchanged.
+    */
+    if (n < 0)
+    {
+        buffer[used] = '\0';
+        return;
+    }
+
+    /*
+        n is the number of characters the full text NEEDS (without the '\0'),
+        which can be more than were written. If it fit, advance by n. If it
+        was cut off, only left - 1 characters were stored, so advance by that.
+        Adding n blindly would push "used" past the end of the array.
+    */
+    used += (size_t)n < left ? (size_t)n : left - 1;
+}
+
+const char *get_detail(void)
+{
+    /* "const" in the return type stops callers editing the text. */
+    return buffer;
 }

@@ -606,6 +606,7 @@ static dice_status_t eval_term(term_t *t, int *out)
     */
     int total = 0;
     /* Record the counted dice, e.g. "d6[4,5,6,]" (see detail.h). */
+    detail_reset();
     rmit("d%d[", t->sides);
     for (int i = from; i < to; i++)
     {
