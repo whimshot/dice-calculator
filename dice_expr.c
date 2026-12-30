@@ -630,6 +630,8 @@ static dice_status_t eval_term(term_t *t, int *out)
         }
     }
     rmit("]");
+    const char *detail = get_detail();
+    printf("%s\n", detail);
     *out = total;
     return DICE_OK;
 }
