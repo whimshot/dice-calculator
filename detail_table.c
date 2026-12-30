@@ -2,6 +2,11 @@
 Simple hash table implemented in C.
 
 Gratuitously horked from https://github.com/benhoyt/ht
+
+How it works: a key is hashed to a starting slot. If another key already
+occupies that slot, the following slots are tried in turn (wrapping at the
+end). The table is kept at most half full, so an empty slot always exists and
+every search terminates.
 */
 #include <assert.h>
 #include <stdint.h>
@@ -55,6 +60,7 @@ void detail_table_destroy(detail_table* table) {
     free(table);
 }
 
+// Standard 64-bit FNV-1a constants: the starting hash and the multiplier.
 #define FNV_OFFSET 14695981039346656037UL
 #define FNV_PRIME 1099511628211UL
 
@@ -127,6 +133,8 @@ static const char* detail_table_set_entry(detail_table_entry* entries, size_t ca
 
 // Expand hash table to twice its current size. Return true on success,
 // false if out of memory.
+// Capacity stays a power of two (16, 32, ...), which the index masking needs.
+// Entries must be re-inserted because their slot depends on the capacity.
 static bool detail_table_expand(detail_table* table) {
     // Allocate new entries array.
     size_t new_capacity = table->capacity * 2;
@@ -142,6 +150,7 @@ static bool detail_table_expand(detail_table* table) {
     for (size_t i = 0; i < table->capacity; i++) {
         detail_table_entry entry = table->entries[i];
         if (entry.key != NULL) {
+            // plength is NULL: reuse the existing key copy and leave length alone.
             detail_table_set_entry(new_entries, new_capacity, entry.key,
                          entry.value, NULL);
         }
@@ -176,6 +185,8 @@ size_t detail_table_length(detail_table* table) {
     return table->length;
 }
 
+// Start an iteration at slot 0. Items come out in slot order, which has no
+// relation to the order they were inserted in.
 detail_tablei detail_table_iterator(detail_table* table) {
     detail_tablei it;
     it._table = table;

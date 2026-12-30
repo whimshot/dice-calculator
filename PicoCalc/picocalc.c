@@ -5,8 +5,8 @@
 
     This file is the front end for a dice-notation roller running on the
     ClockworkPi PicoCalc. It reads a line of text from the keyboard, either
-    handles it as a built-in command (help, history, verbose, ...) or hands it
-    to roll() in dice.c to be evaluated as a dice expression such as
+    handles it as a typed command (verb, bootsel) or hands it to dice_eval()
+    in dice_expr.c to be evaluated as a dice expression such as
     "2d6 + 4", and then draws the result on the 320x320 LCD.
 
     Screen layout (see setup_split_screen()):
@@ -46,9 +46,14 @@
 /* DiceCalc */
 #include "dice_expr.h"
 
+/*
+    Values the PicoCalc bootloader looks for in the watchdog scratch
+    registers, which survive a reboot.
+*/
 #define PICOCALC_BL_MAGIC 0xe98cc638
 #define BOOT_SD           1
 
+// Leave a "boot from SD" request in the scratch registers, then reboot.
 void exit_to_picocalc_menu(void) {
     watchdog_hw->scratch[1] = BOOT_SD;
     watchdog_hw->scratch[2] = 0;
@@ -130,12 +135,14 @@ const char *responses[] = {"Say What!?!", "NOPE!", "Are you kidding?!",
     One piece of a dice expression: either an operator ("+" or "-") or an
     operand such as "4d6" or "5".
 */
+// (The first typedef below is the one in use.)
 typedef struct
 {
     char value[TOKEN_LEN];
     int is_operator; // 1 for "+" / "-", 0 for a dice spec or flat modifier
 } Token;
 
+// Same layout as Token; currently unused.
 typedef struct
 {
     char value[TOKEN_LEN];
@@ -321,6 +328,19 @@ void status_bar(char status[64], bool verbose)
     lcd_set_font(&font_8x10);
 }
 
+/*
+    Draw one successful roll.
+
+    rollstring  what the user typed, e.g. "2d6+4"
+    result      the evaluated total
+    expanded    the same expression with each dice term replaced by its
+                result, e.g. "(7)+4"
+    verbose     whether to show the expanded text too
+
+    If everything fits on one row it is drawn that way: the expression on the
+    left, expanded text (verbose) and total on the right. Otherwise there is
+    one row per operand, each prefixed by its operator, then the total.
+*/
 static void display(char rollstring[128], double result, char expanded[128],
                     bool verbose)
 {
@@ -332,11 +352,13 @@ static void display(char rollstring[128], double result, char expanded[128],
         parse_dice_expression(expanded, expanded_parts, MAX_TOKENS);
     int num_roll_parts =
         parse_dice_expression(rollstring, roll_parts, MAX_TOKENS);
+    // Show whole numbers without a decimal point.
     if (result - (int)result == 0)
         snprintf(total, sizeof(total), "= %d", (int)result);
     else
         snprintf(total, sizeof(total), "= %g", result);
 
+    // ---- Short form: a single row ----
     if ((strlen(rollstring) + strlen(expanded) + strlen(total)) <
         NARROW_SCREEN - 1)
     {
@@ -354,6 +376,8 @@ static void display(char rollstring[128], double result, char expanded[128],
     }
     else
     {
+        // ---- Long form ----
+        // Operands are at even indices; the operator before operand i is at i-1.
         for (int i = 0; i < num_roll_parts; i += 2)
         {
             char roll_part[32];
@@ -420,6 +444,7 @@ int main()
     sb_write_lcd_backlight(255);
     setup_split_screen();
 
+    // (Declared but not used.)
     bool expanded = false; // show the generated text under verbose output
     bool verbose = false;  // show per-die results
     char rollstring[128];   // the line the user typed
@@ -429,6 +454,8 @@ int main()
         history command has something to show.
     */
     hrb_init(&hb);
+    // Note: the double backslash in this example stores a real backslash, so
+    // running it from history gives a syntax error.
     hrb_push(&hb, "3d\% + 8d2 - 5d6kh3 - 4d4kl2");
 
     while (true)
@@ -441,15 +468,14 @@ int main()
         lcd_move_cursor(INPUT_START_COLUMN, INPUT_ROW);
 
         /*
-            read_line() handles typing and history navigation; it returns true
-            when the user has submitted a line.
+            read_line() handles typing, history and function keys. It returns
+            non-NULL once the user has submitted a line.
         */
         if (read_line(rollstring, sizeof(rollstring), &hb, &verbose))
         {
             /*
-                Built-in commands. Each one either acts and then goes back to
-                the top of the loop with continue, or (for bootsel and exit)
-                leaves the program.
+                Typed commands. "bootsel"/"bs" leaves the program; "verb"
+                goes back to the top of the loop with continue.
             */
             if (strcmp(rollstring, "bootsel") == 0 ||
                 strcmp(rollstring, "bs") == 0)
@@ -471,8 +497,8 @@ int main()
             }
             /*
                 Not a command, so try to evaluate it as a dice expression.
-                roll() returns true and fills in r on success, or false if
-                the text is not a valid expression.
+                dice_eval() returns DICE_OK and fills in result and expanded,
+                or an error code explaining what was wrong.
             */
             double result;
             char expanded[128];

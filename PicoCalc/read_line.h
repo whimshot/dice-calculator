@@ -29,6 +29,11 @@ extern "C"
      *
      * Blocks until Enter is pressed or the buffer is full.
      */
+    /*
+         * Also: Up/Down browse hb, Left/Right move the cursor, and the function
+         * keys run commands. F9 flips *verbose, so verbose must not be NULL.
+         */
+        // LCD row and first text column of the input line.
     extern const int INPUT_ROW;
     extern const int INPUT_COLUMN;
     char *read_line(char *buf, size_t size, const HistoryRingBuffer *hb,

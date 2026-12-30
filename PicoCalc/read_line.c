@@ -14,6 +14,13 @@
     newer ones, and Down past the newest entry restores the line the user
     was typing before they started browsing.
 
+    Function keys (handled inside read_line):
+      F1 help, F2 dice terms, F3 functions, F4 history, F5 quit,
+      F7 screenshot, F8 clear, F9 verbose
+
+    Note: the saved "live" line is MAX_STRING_LEN bytes, so a longer line is
+    truncated if it is restored after browsing history.
+
     Depends on (provided elsewhere in the project):
       MAX_ROW            - the LCD row used for the input line
       lcd_erase_line()   - clears part of an LCD row
@@ -369,12 +376,17 @@ char *read_line(char *buf, size_t size, const HistoryRingBuffer *hb,
             }
             continue;
         }
+        // ---- Function keys ------------------------------------------------
+        // F1-F4 show a screen and then restore the input line and cursor.
+        // Their codes are not printable, so the isprint() test below drops them.
+        // F1: help
         if (c == 0x81)
         {
             help_screen();
             lcd_move_cursor(INPUT_COLUMN + (int)pos, INPUT_ROW);
             redraw_input(buf, pos);
         }
+        // F2: dice terms
         if (c == 0x82)
         {
             dice_screen();
@@ -382,6 +394,7 @@ char *read_line(char *buf, size_t size, const HistoryRingBuffer *hb,
             lcd_move_cursor(INPUT_COLUMN + (int)pos, INPUT_ROW);
             redraw_input(buf, pos);
         }
+        // F3: math functions
         if (c == 0x83)
         {
             func_screen();
@@ -389,6 +402,7 @@ char *read_line(char *buf, size_t size, const HistoryRingBuffer *hb,
             lcd_move_cursor(INPUT_COLUMN + (int)pos, INPUT_ROW);
             redraw_input(buf, pos);
         }
+        // F4: roll history
         if (c == 0x84)
         {
             show_history();
@@ -413,18 +427,21 @@ char *read_line(char *buf, size_t size, const HistoryRingBuffer *hb,
             Take screenshot.  The screenshot get saved in
             SD:/screenshots/<PICO_PROGRAM_NAME>-<nnn>.bmp
         */
+        // F7: screenshot
         if (c == 0x87)
         {
             char saved[80];
             lcd_screenshot(PICO_PROGRAM_NAME, saved, sizeof(saved));
             continue;
         }
+        // F8: clear
         if (c == 0x88)
         {
             // Wipe the scrolling area.
             lcd_scroll_clear();
             continue;
         }
+        // F9: verbose
         if (c == 0x89)
         {
             /*

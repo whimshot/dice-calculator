@@ -8,8 +8,16 @@
  *     simple debounce.
  *   - Counts rotary encoder movement using GPIO interrupts and a
  *     quadrature lookup table.
- *   - Shows everything on one status screen: a box per key (filled while
- *     pressed), the encoder switch state, and the encoder count.
+ *   - Lights a NeoPixel under each key, brighter while it is held.
+ *   - Shows one status screen: a box per key (filled while pressed), the
+ *     roll being built, and its total.
+ *
+ * Controls:
+ *   keys 1-9      choose the die (coin, d4 ... d100)
+ *   encoder turn  choose how many dice (1-20)
+ *   + / - keys    keep the current term and add or subtract another
+ *   R key         roll
+ *   encoder click reset
  *
  * Overall structure:
  *   1. Pin definitions and encoder interrupt handler
@@ -61,7 +69,7 @@
 #define ENC_SW_PIN 0u // encoder push switch
 
 // The encoder cycles through positions 0 .. ENC_POSITIONS-1 and wraps around
-// at both ends (0 to 19 here).
+// at both ends (0 to 19 here). Position + 1 is the number of dice.
 #define ENC_POSITIONS MAX_DICE
 
 // GPIO numbers for the 12 key switches, in key order (key 1 is index 0).
@@ -69,10 +77,12 @@
 static const uint8_t KEY_PINS[12] = {1u, 2u, 3u, 4u,  5u,  6u,
                                      7u, 8u, 9u, 10u, 11u, 12u};
 
+// The 12 NeoPixels are chained on one data pin and are RGB, not RGBW.
 #define NEOPIXEL_PIN 19
 #define NUM_PIXELS 12
 #define IS_RGBW false
 
+// Set in main() but not read anywhere yet.
 uint8_t old_roll_count;
 uint8_t old_die;
 
@@ -81,7 +91,7 @@ uint8_t old_die;
 
 /*
     Every die we support. The enum value is an index into the die_sides and
-    die_names tables in dice.c, so keep all three in sync. DIE_COUNT is not
+    die_names tables below, so keep all three in sync. DIE_COUNT is not
     a die: it is always last and is simply how many dice there are.
     */
 typedef enum
@@ -103,7 +113,7 @@ typedef enum
  * ------------------------------------------------------------------------ */
 
 /*
- * The DieType enum lives in dice.h. Its values double as indexes into the
+ * The DieType enum is defined above. Its values double as indexes into the
  * two tables below, so the enum and both tables must stay in sync.
  * DIE_COUNT is always last: it isn't a die, it's just how many dice there
  * are (used for array sizes and loop bounds).
@@ -112,14 +122,14 @@ typedef enum
 /*
  * Number of faces for each die, indexed by DieType.
  * Designated initializers ([COIN] = 2) mean the order here doesn't matter
- * and a missing entry would be zero (which would break roll_die).
+ * and a missing entry would be zero.
  */
 const uint8_t die_sides[DIE_COUNT] = {[COIN] = 2, [D4] = 4,   [D6] = 6,
                                       [D8] = 8,   [D10] = 10, [D12] = 12,
                                       [D16] = 16, [D20] = 20, [D100] = 100};
 
 /*
- * Display name for each die, used in the roll breakdown, e.g. "D6[4,2]".
+ * Notation for each die, used to build the text given to dice_eval().
  * "const char *const" means neither the strings nor the pointers can change,
  * so the whole table can live in flash instead of using precious RAM.
  */
@@ -132,6 +142,7 @@ const char *const die_names[DIE_COUNT] = {
 */
 
 // Same packing as urgb_u32(), but usable in static initializers
+// WS2812 LEDs expect green, red, blue order in the top 24 bits.
 #define URGB(r, g, b)                                                          \
     (((uint32_t)(g) << 24) | ((uint32_t)(r) << 16) | ((uint32_t)(b) << 8))
 
@@ -167,6 +178,7 @@ const char *const die_names[DIE_COUNT] = {
 #define BRIGHT_MAGENTA URGB(72, 0, 72)
 #define BRIGHT_PINK URGB(72, 0, 36)
 
+// Colour of each key when released, in key order.
 static const uint32_t key_colors[NUM_PIXELS] = {
     RED,    CYAN,   PURPLE, // keys 1 2 3
     LIME,   PINK,   GREEN,  // keys 4 5 6
@@ -174,6 +186,7 @@ static const uint32_t key_colors[NUM_PIXELS] = {
     ORANGE, MINT,   MAGENTA // keys + 0 -
 };
 
+// Colour of each key while held.
 static const uint32_t key_bright_colors[NUM_PIXELS] = {
     BRIGHT_RED,    BRIGHT_CYAN,   BRIGHT_PURPLE, // keys 1 2 3
     BRIGHT_LIME,   BRIGHT_PINK,   BRIGHT_GREEN,  // keys 4 5 6
@@ -181,9 +194,11 @@ static const uint32_t key_bright_colors[NUM_PIXELS] = {
     BRIGHT_ORANGE, BRIGHT_MINT,   BRIGHT_MAGENTA // keys + 0 -
 };
 
+// Label drawn in each on-screen box. R is "roll".
 const char *keys[NUM_PIXELS] = {"C",  "4",  "6", "8", "10", "12",
                                 "16", "20", "%", "+", "R",  "-"};
 
+// Queue one colour for the PIO; waits if its FIFO is full.
 static inline void put_pixel(PIO pio, uint sm, uint32_t pixel_grb)
 {
     pio_sm_put_blocking(pio, sm, pixel_grb);
@@ -399,7 +414,7 @@ void u8g2_printf(u8g2_t *u8g2, u8g2_uint_t x, u8g2_uint_t y, const char *fmt,
  *     around 0 seven steps wide. We round down (floor) instead, so every
  *     detent is exactly 4 steps wide in both directions.
  *   - C's "%" can return a negative number for negative input, so a
- *     negative result is shifted up by ENC_POSITIONS to wrap 0 -> 8.
+ *     negative result is shifted up by ENC_POSITIONS to wrap 0 -> 19.
  */
 
 static int encoder_position(int32_t steps)
@@ -431,15 +446,15 @@ static void set_encoder_position(int p)
 // Layout (128x64, 6x10 font):
 //
 //   +---------------------------------+
-//   | [1 ] [2 ] [3 ] | 1coin          |
-//   | [4 ] [5 ] [6 ] |                |
-//   | [7 ] [8 ] [9 ] |                |
-//   | [+ ] [0 ] [- ] | Sum: 0         |
+//   | [C ] [4 ] [6 ] | Roll:          |
+//   | [8 ] [10] [12] | 1c             |
+//   | [16] [20] [% ] | Sum:           |
+//   | [+ ] [R ] [- ] | 0              |
 //   +---------------------------------+
 //
 //   left  : 3 columns x 4 rows of key boxes (filled box = pressed)
 //   x=66  : vertical divider
-//   right : encoder title, switch state, raw steps, detents
+//   right : the roll text and the sum of the last roll
 // static void draw_screen(const bool key_down[12], int32_t rolls, int32_t die,
 //                         int result)
 static void draw_screen(const bool key_down[12], char compound_roll[16],
@@ -502,12 +517,14 @@ static void draw_screen(const bool key_down[12], char compound_roll[16],
     u8g2_SendBuffer(&u8g2);
 }
 
+// Send all 12 colours. The order of sending selects the LED.
 static void light_up_keys(PIO pio, uint sm, const bool key_down[12])
 {
     for (int i = 0; i < NUM_PIXELS; i++)
         put_pixel(pio, sm, key_down[i] ? key_bright_colors[i] : key_colors[i]);
 }
 
+// Block until a complete press and release. (Not currently called.)
 static void wait_for_encoder_click(void)
 {
     // If the switch is already held (for example, it was down at power-up),
@@ -526,6 +543,7 @@ static void wait_for_encoder_click(void)
     sleep_ms(10);
 }
 
+// Title, a row of die icons and the firmware version.
 void splash_screen(void)
 {
     // Draw test screen (splash). Drawing happens in the RAM buffer;
@@ -549,6 +567,13 @@ void splash_screen(void)
     u8g2_SendBuffer(&u8g2);
 }
 
+/*
+ * One-time hardware setup: NeoPixels, OLED (showing the splash), key and
+ * encoder pins, and the encoder interrupts.
+ *
+ *   pio, sm  PIO block and state machine that drive the NeoPixels
+ *   offset   where the ws2812 program was loaded
+ */
 void macropad_init(PIO pio, uint8_t sm, uint8_t offset)
 {
     // Setup NeoPixels
@@ -639,9 +664,11 @@ int main(void)
     // can tell when something changed.
     bool key_down[12] = {false}; // debounced state of each key (true = held)
     bool sw_down = false;        // debounced state of the encoder switch
-    int pos = 0;                 // last encoder position (0-8) we drew
+    int pos = 0;                 // last encoder position (0-19) we drew
     bool dirty = true; // true = screen needs redrawing; start true to draw once
                        // at startup
+    // compound_roll holds the stored first term and operator, e.g. "2d6+".
+    // rollstring holds the term being chosen, e.g. "1d8".
     char compound_roll[64] = "";
     char rollstring[64] = "";
     uint8_t roll_count = 1;
@@ -650,8 +677,10 @@ int main(void)
     old_die = die;
     double result = 0;
     char expanded[128];
+    // Only one extra term can be added until the next reset.
     bool compound = false;
     encoder_steps = 0;
+    // Not used yet.
     bool roll_count_selected = false;
 
     // Let the splash screen show for a moment before the status screen replaces
@@ -680,6 +709,7 @@ int main(void)
                 if (down != key_down[i])
                 {
                     key_down[i] = down;
+                    // The first DIE_COUNT keys select a die type.
                     if (i < DIE_COUNT)
                     {
                         die = i;
@@ -705,6 +735,7 @@ int main(void)
                 sleep_ms(10);
             sleep_ms(10);
 
+            // Reset everything to the starting roll of one coin.
             strcpy(compound_roll, "");
             roll_count = 1;
             die = 0;
@@ -744,6 +775,7 @@ int main(void)
         // unchanged frames keeps the loop responsive.
         if (dirty)
         {
+            // R (index 10): evaluate the whole roll. On error result is unchanged.
             if (key_down[10])
             {
                 char roll[16];
@@ -752,6 +784,7 @@ int main(void)
                 dice_status_t s =
                     dice_eval(roll, &result, expanded, sizeof(expanded));
             }
+            // + (index 9) or - (index 11): store the current term.
             if (key_down[9] || key_down[11])
             {
                 if (!compound)

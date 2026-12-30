@@ -20,6 +20,7 @@
 
 /* Result codes returned by dice_eval(). */
 typedef enum {
+    /* Anything other than DICE_OK means *result was not written. */
     DICE_OK = 0,        /* success                                              */
     DICE_ERR_SYNTAX,    /* malformed dice term, e.g. "4d6k1"                    */
     DICE_ERR_RANGE,     /* count/sides/keep/drop/clamp out of range             */

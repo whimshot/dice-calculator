@@ -1,5 +1,6 @@
 /*
-    picocalc.h
+    picocalc.h - colours, layout constants and UI functions shared by the
+    PicoCalc source files. The values are defined in picocalc.c.
 */
 #pragma once
 #ifndef PICOCALC_H
@@ -9,6 +10,7 @@ extern "C"
 {
 #endif
 
+// LCD size in pixels.
 #define SCREEN_HEIGHT 320
 #define SCREEN_WIDTH 320
 
@@ -43,7 +45,9 @@ extern "C"
     extern const uint8_t SCROLL_TOP;
     extern const uint8_t INPUT_START_COLUMN;
 
+    // Redraw the "Verbose" indicator in the header.
     void status_bar(char rollstring[64], bool verbose);
+    // Reboot into the PicoCalc bootloader menu. Does not return.
     void exit_to_picocalc_menu(void);
 
 #endif // PICOCALC_H

@@ -1,5 +1,10 @@
 /*
-    history.c
+    history.c - fixed-size ring buffer of past rolls.
+
+    Strings are stored inside the structure, so no heap memory is used.
+    head is the next slot to write, tail is the oldest entry, and both wrap
+    around at BUFFER_CAPACITY. count tells a full buffer from an empty one,
+    since head == tail in both cases.
 */
 
 #include <stdbool.h>
@@ -21,11 +26,13 @@ void hrb_init(HistoryRingBuffer *hb)
     hb->count = 0;
 }
 
+// True when nothing is stored.
 bool hrb_is_empty(const HistoryRingBuffer *hb)
 {
     return hb->count == 0;
 }
 
+// True when the next push will overwrite the oldest entry.
 bool hrb_is_full(const HistoryRingBuffer *hb)
 {
     return hb->count == BUFFER_CAPACITY;
@@ -70,11 +77,15 @@ bool hrb_get(const HistoryRingBuffer *hb, size_t idx, char *dest,
 {
     if (idx >= hb->count)
         return false;
+    // Count back from the newest entry (head - 1). Adding BUFFER_CAPACITY
+    // first keeps the unsigned subtraction from going below zero.
     size_t pos = (hb->head + BUFFER_CAPACITY - 1 - idx) % BUFFER_CAPACITY;
     snprintf(dest, dest_size, "%s", hb->data[pos]);
     return true;
 }
 
+// Like hrb_get(), but returns a pointer into the buffer instead of copying.
+// The pointer is only valid until that slot is overwritten.
 const char *hrb_peek(const HistoryRingBuffer *hb, size_t idx)
 {
     if (idx >= hb->count)

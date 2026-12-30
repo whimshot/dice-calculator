@@ -1,5 +1,10 @@
 /*
-    dice_icons.hs
+    dice_icons.h - 20x20 monochrome die icons in XBM format, for
+    u8g2_DrawXBM().
+
+    Each row is 3 bytes (20 bits, padded to 24), least significant bit on the
+    left; a 1 bit is a lit pixel. The *_bits arrays are one style and the
+    *_outline_bits arrays are a second style, used on the splash screen.
 */
 #define d4_w 20
 #define d4_h 20

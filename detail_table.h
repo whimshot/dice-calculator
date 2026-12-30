@@ -2,6 +2,12 @@
 Simple hash table implemented in C.
 
 Gratuitously horked from https://github.com/benhoyt/ht
+
+Maps NUL-terminated string keys to void* values using open addressing with
+linear probing. The table copies and owns its keys; values are only stored as
+pointers, so whoever allocated them must free them.
+
+It is compiled into the firmware, but nothing else in the project calls it yet.
 */
 
 #ifndef _DETAIL_TABLE_H

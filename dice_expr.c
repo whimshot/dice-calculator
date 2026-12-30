@@ -116,6 +116,7 @@ static int rand_range(int lo, int hi)
 /* Term description                                                           */
 /* ========================================================================== */
 
+/* Comparison operators usable in a condition: = < <= > >= */
 typedef enum
 {
     CMP_EQ,
@@ -133,6 +134,7 @@ typedef struct
     int val;
 } cond_t;
 
+/* Which keep/drop modifier a term has (at most one). */
 typedef enum
 {
     KD_NONE,
@@ -274,6 +276,10 @@ static bool parse_term(const char *s, term_t *t)
         return false;
 
     /* The 'd'. */
+    /*
+         * 'd' introduces ordinary dice. 'c' is a coin flip: a two-sided die, so
+         * each coin is worth 1 or 2. No sides follow a 'c'.
+         */
     if (tolower((unsigned char)*p) != 'd' && tolower((unsigned char)*p) != 'c')
         return false;
 
@@ -599,6 +605,7 @@ static dice_status_t eval_term(term_t *t, int *out)
         given) count successes and subtract failures.
     */
     int total = 0;
+    /* Record the counted dice, e.g. "d6[4,5,6,]" (see detail.h). */
     rmit("d%d[", t->sides);
     for (int i = from; i < to; i++)
     {
@@ -687,6 +694,7 @@ static int find_term(const char *s, int *mlen)
  * Append n bytes of s to out (capacity cap, current length *len), keeping the
  * result NUL-terminated. Returns false instead of overflowing.
  */
+/* ---- String helpers ---- */
 static bool append(char *out, size_t cap, size_t *len, const char *s, size_t n)
 {
     if (*len + n + 1 > cap)
@@ -697,6 +705,7 @@ static bool append(char *out, size_t cap, size_t *len, const char *s, size_t n)
     return true;
 }
 
+/* Map a status code to a short message shown to the user. */
 const char *dice_status_str(dice_status_t s)
 {
     switch (s)
@@ -717,6 +726,7 @@ const char *dice_status_str(dice_status_t s)
     return "unknown error";
 }
 
+/* The library entry point. Contract is documented in dice_expr.h. */
 dice_status_t dice_eval(const char *input, double *result, char *expanded,
                         size_t expanded_len)
 {

@@ -1,5 +1,8 @@
 /*
-    details.c
+    detail.c - implementation of the roll detail buffer (see detail.h).
+
+    base_detail / base_detail_left are declared in detail.h but not defined
+    here; the code that would use them (bmit) is commented out.
 */
 #include <ctype.h>  // isspace(), isdigit()
 #include <stdarg.h> // va_list, for our printf-style drawing helper
@@ -9,11 +12,14 @@
 #include "detail.h"
 #include "detail_table.h" // hash table for roll details
 
+/* Bytes still free. 128 is the intended size of the caller's buffer. */
 size_t roll_detail_left = 128;
+/* Next byte to write. Starts as NULL until someone assigns a buffer. */
 char *roll_detail; 
 
 /* Tells the compiler this works like printf so it can check format strings. */
 void rmit(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
+// The disabled function below is a twin of rmit() for a second buffer.
 // static void bmit(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 
 /*
@@ -72,6 +78,11 @@ void rmit(const char *fmt, ...)
 //     base_detail_left -= n;
 // }
 
+/*
+ * Accessor for the detail buffer. Because rmit() advances roll_detail, this
+ * returns the end of the text written so far. To read the text, keep your
+ * own pointer to the start of the buffer.
+ */
 char *get_detail(void)
 {
     return roll_detail;

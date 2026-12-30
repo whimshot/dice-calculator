@@ -2,11 +2,13 @@
     help.c - the help and math function screens.
 
     help_screen() prints the list of commands once.
+    dice_screen() shows the dice notation reference, scrolling like
+                  func_screen().
     func_screen() shows a math function reference that scrolls one function
     at a time with the Up and Down keys. Esc leaves it.
 
     Both screens put names in column 0 and word-wrapped explanations in
-    column 16. New text appears by scrolling the LCD's scroll area, which
+    column EXP_COL (help_screen uses column 4). New text appears by scrolling the LCD's scroll area, which
     frees a row at the top or bottom, and then drawing into that row.
 */
 
@@ -53,8 +55,8 @@ typedef struct
 /*
     Help screen contents, printed in order.
 
-    command is drawn first in grey, then short_term is drawn over it in
-    bold white. That highlights the shortcut, e.g. the "h" in "help".
+    term (the key name) is drawn in bold green, and the explanation in grey
+    below it.
     The empty first and last entries add spacing around the listing.
 */
 static const HelpText help[] = {
@@ -122,6 +124,7 @@ static const HelpText func[] = {
 
 #define FUNC_COUNT (sizeof(func) / sizeof(func[0]))
 
+/* Dice notation screen contents. Keep in step with dice_expr.c. */
 static const HelpText dice_term[] = {
     {"NdS", "Roll N dice with S sides (N defaults to 1) ex. 3d6, d20"},
     {"Nc", "Flip a coin N times. Tails = 1, Heads = 2. (N defaults to 1)"},
@@ -375,8 +378,8 @@ void func_screen(void)
 }
 
 /*
-    Show the function listing. Up/Down move one function at a time,
-    Esc leaves the screen.
+    Show the dice notation reference. Up/Down move one term at a time,
+    Esc leaves the screen and F7 takes a screenshot.
 */
 void dice_screen(void)
 {
