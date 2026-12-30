@@ -98,7 +98,10 @@ file(GLOB U8G2_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/external/u8g2/csrc/*.c")
 
 # Add executable. Default name is the project name, version 0.1
 
-if( PICO_BOARD STREQUAL "pico2" OR
+# Builds for the PicoCalc
+if( PICO_BOARD STREQUAL "pico" OR
+    PICO_BOARD STREQUAL "pico_w" OR
+    PICO_BOARD STREQUAL "pico2" OR
     PICO_BOARD STREQUAL "pico2_w" OR
     PICO_BOARD STREQUAL "pimoroni_pico_plus2_rp2350" OR
     PICO_BOARD STREQUAL "pimoroni_pico_plus2_w_rp2350")
@@ -112,6 +115,7 @@ if( PICO_BOARD STREQUAL "pico2" OR
 )
 endif()
 
+# Builds for the Adafruit MacroPad 2040
 if( PICO_BOARD STREQUAL "adafruit_macropad_rp2040")
     add_executable(DiceCalc
             ${MACROPAD_UI_SOURCE_FILES}
