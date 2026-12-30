@@ -148,7 +148,7 @@ add_library(fatfs STATIC
 target_include_directories(fatfs PUBLIC ${FATFS_DIR})
 
 pico_set_program_name(DiceCalc "DiceCalc")
-pico_set_program_version(DiceCalc "2.0.3")
+pico_set_program_version(DiceCalc "2.0.4")
 
 target_compile_definitions(DiceCalc PRIVATE PICO_STACK_SIZE=0x1000)
 
@@ -191,6 +191,24 @@ if( PICO_BOARD STREQUAL "pico2" OR
             hardware_i2c
             hardware_pio
             hardware_powman
+            hardware_spi
+            hardware_watchdog
+            pico_float
+            pico_printf
+            pico_rand
+            pico_status_led
+            pico_stdlib
+    )
+endif()
+
+if( PICO_BOARD STREQUAL "pico" OR
+    PICO_BOARD STREQUAL "pico_w")
+    target_link_libraries(DiceCalc 
+            fatfs
+            hardware_clocks        
+            hardware_gpio
+            hardware_i2c
+            hardware_pio
             hardware_spi
             hardware_watchdog
             pico_float
