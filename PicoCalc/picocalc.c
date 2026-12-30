@@ -456,7 +456,7 @@ int main()
     hrb_init(&hb);
     // Note: the double backslash in this example stores a real backslash, so
     // running it from history gives a syntax error.
-    hrb_push(&hb, "3d\% + 8d2 - 5d6kh3 - 4d4kl2");
+    hrb_push(&hb, "3d% + 8d2 - 5d6kh3 - 4d4kl2");
 
     while (true)
     {
