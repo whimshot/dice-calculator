@@ -14,11 +14,11 @@
 
     How to use it
     -------------
-        detail_reset();                  // start a new record
+        roll_detail_reset();                  // start a new record
         rmit("d%d[", 6);                 // append pieces as dice are counted
         rmit("%d,", 4);
         rmit("]");
-        const char *text = get_detail(); // "d6[4,]"
+        const char *text = get_roll_detail(); // "d6[4]"
 
     The storage is private to detail.c, so callers never allocate, assign or
     free anything.
@@ -46,14 +46,14 @@
     Call this once at the start of each expression, not before each term, so
     that all the terms of one expression end up in the same record.
 */
-void detail_reset(void);
+void roll_detail_reset(void);
 
 /*
     Append formatted text to the record. Takes the same format string and
     arguments as printf().
 
     If only part of the text fits, that part is kept. Once the buffer is full,
-    further calls add nothing until the next detail_reset().
+    further calls add nothing until the next roll_detail_reset().
 
     The __attribute__ is a GCC/Clang feature that checks the arguments against
     the format string at compile time. In format(printf, 1, 2), parameter 1 is
@@ -66,7 +66,7 @@ void rmit(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
     never NULL; with nothing recorded it is "".
 
     The pointer refers to the module's own buffer, so do not modify or free it.
-    Its contents change on the next rmit() or detail_reset(); copy the string
+    Its contents change on the next rmit() or roll_detail_reset(); copy the string
     if you need to keep it.
 */
-const char *get_detail(void);
+const char *get_roll_detail(void);

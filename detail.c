@@ -21,12 +21,12 @@
 /*
     "static" at file scope hides these from other source files. Static storage
     also starts out as all zeros, so the buffer is already a valid empty string
-    before the first detail_reset().
+    before the first roll_detail_reset().
 */
 static char buffer[DETAIL_SIZE]; /* the recorded text                    */
 static size_t used = 0;          /* characters stored, excluding the '\0' */
 
-void detail_reset(void)
+void roll_detail_reset(void)
 {
     /*
         There is no need to clear the whole array. Ending the string at
@@ -77,7 +77,7 @@ void rmit(const char *fmt, ...)
     used += (size_t)n < left ? (size_t)n : left - 1;
 }
 
-const char *get_detail(void)
+const char *get_roll_detail(void)
 {
     /* "const" in the return type stops callers editing the text. */
     return buffer;

@@ -16,7 +16,7 @@ It is compiled into the firmware, but nothing else in the project calls it yet.
 #include <stdbool.h>
 #include <stddef.h>
 
-// Hash table structure: create with detail_table_create, free with ht_destroy.
+// Hash table structure: create with detail_table_create, free with detail_table_destroy.
 typedef struct detail_table detail_table;
 
 // Create hash table and return pointer to it, or NULL if out of memory.

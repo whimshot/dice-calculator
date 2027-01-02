@@ -16,34 +16,36 @@
         last 3 rows     frozen footer containing the "> " input prompt
 */
 
-#include <string.h> // fgets
-#include <stdio.h>  // printf(), vsnprintf()
-#include <ctype.h>  // isalnum()
+#include <ctype.h> // isalnum()
 #include <stdint.h>
+#include <stdio.h>  // printf(), vsnprintf()
+#include <string.h> // fgets
 
 /* pico SDK */
-#include "pico/stdlib.h" // stdio_init_all(), sleep_ms()
-#include "pico/rand.h"   // get_rand_32(): hardware-seeded random numbers
-#include "pico/bootrom.h"
-#include "hardware/watchdog.h"
 #include "hardware/structs/watchdog.h"
+#include "hardware/watchdog.h"
+#include "pico/bootrom.h"
+#include "pico/rand.h"   // get_rand_32(): hardware-seeded random numbers
+#include "pico/stdlib.h" // stdio_init_all(), sleep_ms()
 
 /* PicoCalc UI */
-#include "PicoCalc/read_line.h"
-#include "PicoCalc/picocalc.h"
 #include "PicoCalc/history.h"
+#include "PicoCalc/picocalc.h"
+#include "PicoCalc/read_line.h"
 
 /* picocalc-extras */
 #include "screenshot/lcdshot.h"
 
 /* picocalc-text-starter */
-#include "drivers/southbridge.h"
-#include "drivers/picocalc.h"
-#include "drivers/lcd.h"
-#include "drivers/keyboard.h"
 #include "drivers/font.h"
+#include "drivers/keyboard.h"
+#include "drivers/lcd.h"
+#include "drivers/picocalc.h"
+#include "drivers/southbridge.h"
 
 /* DiceCalc */
+#include "detail.h"
+#include "detail_table.h"
 #include "dice_expr.h"
 
 /*
@@ -51,17 +53,19 @@
     registers, which survive a reboot.
 */
 #define PICOCALC_BL_MAGIC 0xe98cc638
-#define BOOT_SD           1
+#define BOOT_SD 1
 
 // Leave a "boot from SD" request in the scratch registers, then reboot.
-void exit_to_picocalc_menu(void) {
+void exit_to_picocalc_menu(void)
+{
     watchdog_hw->scratch[1] = BOOT_SD;
     watchdog_hw->scratch[2] = 0;
     watchdog_hw->scratch[0] = PICOCALC_BL_MAGIC;
 
     // Trigger an immediate watchdog reset
     watchdog_reboot(0, 0, 0);
-    while (1) {
+    while (1)
+    {
         tight_loop_contents();
     }
 }
@@ -280,8 +284,8 @@ void setup_split_screen(void)
              "F1 HELP", "F2 DICE TERMS", "F3 FUNCTIONS", "F4 HISTORY",
              "F5 QUIT");
     lcd_putstr(0, MAX_ROW - 1, fkey_bar);
-    snprintf(fkey_bar, sizeof(fkey_bar), " %-7s | %-13s | %-12s | %-10s | %-7s", "F6",
-             "F7 SCREENSHOT", "F8 CLEAR", "F9 VERBOSE", "F10");
+    snprintf(fkey_bar, sizeof(fkey_bar), " %-7s | %-13s | %-12s | %-10s | %-7s",
+             "F6", "F7 SCREENSHOT", "F8 CLEAR", "F9 VERBOSE", "F10");
     lcd_putstr(0, MAX_ROW, fkey_bar);
     lcd_set_font(&font_8x10);
     lcd_set_background(black);
@@ -342,21 +346,33 @@ void status_bar(char status[64], bool verbose)
     one row per operand, each prefixed by its operator, then the total.
 */
 static void display(char rollstring[128], double result, char expanded[128],
-                    bool verbose)
+                    bool verbose, detail_table *dt)
 {
     Token roll_parts[MAX_TOKENS];     // tokens parsed from the expression
     Token expanded_parts[MAX_TOKENS]; // per-term results (see NOTE below)
     char total[40];                   // the total as text, e.g. " = 14"
     uint8_t offset = 0;
+    /*
+        NOTE: expanded_parts is not the same as roll_parts. For example, if
+        the user typed "2d6 + 4" and rolled a 3 and a 5, then roll_parts[0]
+        is "2d6" and expanded_parts[0] is "(3+5)". The operator "+" is in
+        roll_parts[1] but not in expanded_parts.
+    */
     int num_expanded_parts =
         parse_dice_expression(expanded, expanded_parts, MAX_TOKENS);
+    /*
+        The number of tokens in roll_parts and expanded_parts is the same,
+        but the contents differ: roll_parts contains the original text
+        (e.g., "2d6") while expanded_parts contains the rolled results
+        (e.g., "(3+5)").
+    */
     int num_roll_parts =
         parse_dice_expression(rollstring, roll_parts, MAX_TOKENS);
     // Show whole numbers without a decimal point.
     if (result - (int)result == 0)
-        snprintf(total, sizeof(total), "= %d", (int)result);
+        snprintf(total, sizeof(total), "= %d", (int)result); // whole number
     else
-        snprintf(total, sizeof(total), "= %g", result);
+        snprintf(total, sizeof(total), "= %g", result); // fractional number
 
     // ---- Short form: a single row ----
     if ((strlen(rollstring) + strlen(expanded) + strlen(total)) <
@@ -373,11 +389,20 @@ static void display(char rollstring[128], double result, char expanded[128],
         lcd_set_foreground(dusty_red);
         offset = NARROW_SCREEN - strlen(total);
         lcd_putstr(offset, SCROLL_BOTTOM, total);
-    }
+        // char *details = detail_table_get(dt, rollstring);
+        // if (details != NULL && verbose)
+        // {
+        //     lcd_scroll_up();
+        //     lcd_set_foreground(mustard);
+        //     offset = NARROW_SCREEN - strlen(details);
+        //     lcd_putstr(offset, SCROLL_BOTTOM, details);
+        // }
+    } // end of short form
     else
     {
         // ---- Long form ----
-        // Operands are at even indices; the operator before operand i is at i-1.
+        // Operands are at even indices; the operator before operand i is at
+        // i-1.
         for (int i = 0; i < num_roll_parts; i += 2)
         {
             char roll_part[32];
@@ -396,8 +421,16 @@ static void display(char rollstring[128], double result, char expanded[128],
                              expanded_parts[i].value);
                     offset = NARROW_SCREEN - strlen(expanded_part);
                     lcd_putstr(offset, SCROLL_BOTTOM, expanded_part);
+                    // char *details = detail_table_get(dt, roll_part);
+                    // if (details != NULL)
+                    // {
+                    //     lcd_scroll_up();
+                    //     lcd_set_foreground(mustard);
+                    //     offset = NARROW_SCREEN - strlen(details);
+                    //     lcd_putstr(offset, SCROLL_BOTTOM, details);
+                    // }
                 }
-            }
+            } // end of first operand
             else
             {
                 lcd_scroll_up();
@@ -413,18 +446,28 @@ static void display(char rollstring[128], double result, char expanded[128],
                              expanded_parts[i].value);
                     offset = NARROW_SCREEN - strlen(expanded_part);
                     lcd_putstr(offset, SCROLL_BOTTOM, expanded_part);
+                    // char *details = detail_table_get(dt, roll_part);
+                    // if (details != NULL)
+                    // {
+                    //     lcd_scroll_up();
+                    //     lcd_set_foreground(mustard);
+                    //     offset = NARROW_SCREEN - strlen(details);
+                    //     lcd_putstr(offset, SCROLL_BOTTOM, details);
+                    // }
                 }
-            }
+            } // end of subsequent operands
         }
         if (verbose)
+        {
             lcd_scroll_up();
+        }
         lcd_set_foreground(dusty_red);
         offset = NARROW_SCREEN - strlen(total);
         lcd_putstr(offset, SCROLL_BOTTOM, total);
-    }
+    } // end of long form
     lcd_set_foreground(white);
     lcd_scroll_up();
-}
+} // end of display()
 
 /*
     Program entry point.
@@ -447,7 +490,7 @@ int main()
     // (Declared but not used.)
     bool expanded = false; // show the generated text under verbose output
     bool verbose = false;  // show per-die results
-    char rollstring[128];   // the line the user typed
+    char rollstring[128];  // the line the user typed
 
     /*
         Start with an empty history, seeded with one example roll so the
@@ -456,7 +499,7 @@ int main()
     hrb_init(&hb);
     // Note: the double backslash in this example stores a real backslash, so
     // running it from history gives a syntax error.
-    hrb_push(&hb, "3d% + 8d2 - 5d6kh3 - 4d4kl2");
+    hrb_push(&hb, "3d%+8d2-5d6kh3-4d4kl2");
 
     while (true)
     {
@@ -503,8 +546,9 @@ int main()
             double result;
             char expanded[128];
 
+            detail_table *dt = detail_table_create();
             dice_status_t s =
-                dice_eval(rollstring, &result, expanded, sizeof(expanded));
+                dice_eval(rollstring, &result, expanded, sizeof(expanded), dt);
             if (s == DICE_OK)
             {
                 // Skip empty lines, and skip repeats of the most recent entry.
@@ -517,7 +561,7 @@ int main()
 
                 // Draw the result, then clear the input state.
                 // display_roll_result(&r, verbose);
-                display(rollstring, result, expanded, verbose);
+                display(rollstring, result, expanded, verbose, dt);
                 memset(rollstring, 0, sizeof(rollstring));
                 lcd_erase_line(INPUT_ROW, 1, 40);
                 lcd_move_cursor(INPUT_START_COLUMN, INPUT_ROW);
@@ -551,6 +595,7 @@ int main()
             lcd_scroll_up();
             lcd_erase_line(INPUT_ROW, 1, 39);
             lcd_move_cursor(INPUT_START_COLUMN, INPUT_ROW);
-        }
-    }
-}
+            detail_table_destroy(dt);
+        } // end of if(read_line())
+    } // end of while(true)
+} // end of main()

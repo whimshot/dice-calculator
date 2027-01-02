@@ -147,20 +147,21 @@ typedef enum
 /* Everything parse_term() learns about one dice term. */
 typedef struct
 {
-    int count, sides;      /* "4d6": count = 4, sides = 6                */
-    bool fudge;            /* dF: faces are -1, 0, +1 (sides is set to 3)*/
-    keepdrop_t kd;         /* kh / kl / dh / dl, or KD_NONE              */
-    int kd_n;              /* how many dice to keep or drop              */
-    bool explode;          /* "!" present                                */
-    bool compound;         /* "!!": extra rolls add to the same die      */
-    bool penetrate;        /* "!p": each extra roll has 1 subtracted     */
-    cond_t ex;             /* explode condition (default: max face)      */
-    bool reroll;           /* "r" or "ro" present                        */
-    bool reroll_once;      /* "ro": reroll at most once per die          */
-    cond_t rr;             /* reroll condition                           */
-    bool has_min, has_max; /* "mi" / "ma" present                        */
-    int min, max;          /* clamp bounds                               */
-    cond_t succ, fail;     /* success / failure counting conditions      */
+    int count, sides;       /* "4d6": count = 4, sides = 6                */
+    bool fudge;             /* dF: faces are -1, 0, +1 (sides is set to 3)*/
+    keepdrop_t kd;          /* kh / kl / dh / dl, or KD_NONE              */
+    int kd_n;               /* how many dice to keep or drop              */
+    bool explode;           /* "!" present                                */
+    bool compound;          /* "!!": extra rolls add to the same die      */
+    bool penetrate;         /* "!p": each extra roll has 1 subtracted     */
+    cond_t ex;              /* explode condition (default: max face)      */
+    bool reroll;            /* "r" or "ro" present                        */
+    bool reroll_once;       /* "ro": reroll at most once per die          */
+    cond_t rr;              /* reroll condition                           */
+    bool has_min, has_max;  /* "mi" / "ma" present                        */
+    int min, max;           /* clamp bounds                               */
+    cond_t succ, fail;      /* success / failure counting conditions      */
+    char raw[MAX_TERM_LEN]; /* the original text of the term              */
 } term_t;
 
 /* Does value v satisfy condition c? */
@@ -269,6 +270,7 @@ static bool parse_term(const char *s, term_t *t)
 {
     const char *p = s;
     memset(t, 0, sizeof *t);
+    strcpy(t->raw, s); // store the original text for error messages and verbose output
     t->count = 1; /* "d20" means "1d20"       */
 
     /* Dice count (optional). */
@@ -277,9 +279,9 @@ static bool parse_term(const char *s, term_t *t)
 
     /* The 'd'. */
     /*
-         * 'd' introduces ordinary dice. 'c' is a coin flip: a two-sided die, so
-         * each coin is worth 1 or 2. No sides follow a 'c'.
-         */
+     * 'd' introduces ordinary dice. 'c' is a coin flip: a two-sided die, so
+     * each coin is worth 1 or 2. No sides follow a 'c'.
+     */
     if (tolower((unsigned char)*p) != 'd' && tolower((unsigned char)*p) != 'c')
         return false;
 
@@ -499,7 +501,7 @@ static int roll_die(const term_t *t)
 }
 
 /* Validate, roll and reduce one term to a single integer in *out. */
-static dice_status_t eval_term(term_t *t, int *out)
+static dice_status_t eval_term(term_t *t, int *out, detail_table *dt)
 {
     dice_status_t st = validate(t);
     if (st != DICE_OK)
@@ -603,11 +605,19 @@ static dice_status_t eval_term(term_t *t, int *out)
     /*
         5. Reduce: either sum the kept dice, or (if a success condition was
         given) count successes and subtract failures.
+
+        Record the counted dice, e.g. "d6[4,5,6]" (see detail.h).
     */
     int total = 0;
-    /* Record the counted dice, e.g. "d6[4,5,6,]" (see detail.h). */
-    detail_reset();
-    rmit("d%d[", t->sides);
+    roll_detail_reset();
+    if (t->fudge)
+    {
+        rmit("df[");
+    }
+    else
+    {
+        rmit("d%d[", t->sides);
+    }
     for (int i = from; i < to; i++)
     {
         if (t->succ.set)
@@ -615,23 +625,44 @@ static dice_status_t eval_term(term_t *t, int *out)
             if (cond_match(&t->succ, pool[i]))
             {
                 total++;
-                rmit("%d,", 1);
+                if (i == to - 1)
+                {
+                    rmit("%d", 1);
+                }
+                else
+                {
+                    rmit("%d,", 1);
+                }
             }
             if (t->fail.set && cond_match(&t->fail, pool[i]))
             {
                 total--;
-                rmit("%d,", -1);
+                if (i == to - 1)
+                {
+                    rmit("%d", -1);
+                }
+                else
+                {
+                    rmit("%d,", -1);
+                }
             }
         }
         else
         {
             total += pool[i];
-            rmit("%d,", pool[i]);
+            if (i == to - 1)
+            {
+                rmit("%d", pool[i]);
+            }
+            else
+            {
+                rmit("%d,", pool[i]);
+            }
         }
     }
     rmit("]");
-    const char *detail = get_detail();
-    printf("%s\n", detail);
+    const char *roll_detail = get_roll_detail();
+    const char *addr = detail_table_set(dt, t->raw, (void *)roll_detail);
     *out = total;
     return DICE_OK;
 }
@@ -731,7 +762,7 @@ const char *dice_status_str(dice_status_t s)
 
 /* The library entry point. Contract is documented in dice_expr.h. */
 dice_status_t dice_eval(const char *input, double *result, char *expanded,
-                        size_t expanded_len)
+                        size_t expanded_len, detail_table *dt)
 {
     static char local[256]; /* fallback when the caller passes no buffer   */
     char *buf = expanded ? expanded : local;
@@ -779,8 +810,7 @@ dice_status_t dice_eval(const char *input, double *result, char *expanded,
         }
 
         int roll;
-        dice_status_t st = eval_term(&t, &roll);
-        // printf("%s\n", get_detail());
+        dice_status_t st = eval_term(&t, &roll, dt);
         if (st != DICE_OK)
         {
             return st;
