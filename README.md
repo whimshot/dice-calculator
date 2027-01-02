@@ -29,7 +29,7 @@ $$
 
 Or this sqrt(8d%) * ln(5d8)
 
-![Square Root - Natural Log sqrt(8d%) * ln(5d8)](images/sqrt.png)
+![Square Root * Natural Log sqrt(8d%) * ln(5d8)](images/sqrt.png)
 
 $$
 \sqrt{8\text{d}\char37} * \ln(5\text{d}8)
@@ -65,8 +65,7 @@ the expanded expression (in verbose mode) that shows what was rolled.
 - [7. Releases](#7-releases)
 - [8. Repository layout](#8-repository-layout)
 - [9. Third-party code](#9-third-party-code)
-- [10. Ideas for extending it](#10-ideas-for-extending-it)
-- [11. License](#11-license)
+- [10. License](#10-license)
 
 ## 1. Project status
 
@@ -285,20 +284,7 @@ CMakeLists.txt      Pico SDK build for both targets
 
 Check each project's repository for its license terms before redistributing.
 
-## 10. Ideas for extending it
-
-- [x] ~~Wire `dice_eval()` into the front ends and retire `dice.c`.~~
-  - [x] ~~PicoCalc~~
-  - [x] ~~MacroPad~~
-- [ ] Bring back the ~~`c`~~ / `coin` aliases in the new evaluator.
-  - [x] ~~`c`~~
-  - [ ] `coin`
-- [ ] Use individual rolls of the form $k$b$n$ to generate
-  an integer of the form $(\overline{d_k d_{k-1} \ldots d_2 d_1 d_0})_n$,
-  a $k$ digit number of base $n$. $3\text{b}6$ would produce a 3-digit
-  base-6 integer. See `THOUGHTS.md`.
-
-## 11. License
+## 10. License
 
 [![CC BY-NC-SA 4.0][cc-by-nc-sa-image]][cc-by-nc-sa]
 
