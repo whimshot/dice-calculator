@@ -237,10 +237,7 @@ repeatable:
 
 ```sh
 cd tests
-gcc -DDICE_HOST_TEST -I.. -I../external/tinyexpr -I../external/tiny-regex-c \
-    test.c ../dice_expr.c ../external/tiny-regex-c/re.c \
-    ../external/tinyexpr/tinyexpr.c -lm -o dtest
-./dtest
+./runtests.sh
 ```
 
 The last line should be `all good`. `-DDICE_HOST_TEST` swaps the Pico RNG for a
