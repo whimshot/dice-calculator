@@ -124,7 +124,7 @@ static const HelpText dice_term[] = {
     {"NdSk{h,l}N",
      "Keep the highest or lowest N dice ex. 2d20kh1 a roll of [20, "
      "5] keeps the 20."},
-    {"NdSd{h,l}N", "Drop the highest or lowest N dice ex. 4d6dl1 a roll of [6, "
+    {"NdSd{h,l}N", "Drop the highest or lowest N dice ex. 4d6dh1 a roll of [6, "
                    "5, 3, 2] drops the 6."},
     {"NdS!",
      "Explode on the maximum face ex. 3d6! Rolls a die again if it shows "
@@ -133,31 +133,44 @@ static const HelpText dice_term[] = {
     {"!COND", "Explode on a condition ex. 3d6!>5 Rolls a die again if it shows "
               "a value greater than 5, adding to the total."},
     {"NdS!!",
-     "Compounding explode ex. 3d6!! Rolls a die again if it shows the maximum "
-     "value, adding to the total. If the rerolled die also shows the maximum "
-     "value, it is rolled again and added to the total, and so on. The number "
-     "of times a die is rolled is not limited but the total is compounded into "
-     "a single value so the total number of dice does not exceed the initial "
-     "number rolled."},
+     "Compounding exploding dice ex. 3d6!! Rolls a die again if it shows the "
+     "maximum value, adding to the total. If the rerolled die also shows the "
+     "maximum value, it is rolled again and added to the total, and so on. The "
+     "number of times a die is rolled is not limited but the total is "
+     "compounded into a single value so the total number of dice does not "
+     "exceed the initial number rolled."},
     {"!!COND", "Compounding explode on a condition ex. 3d6!!>5 Rolls a die "
                "again if it shows a value greater than 5, adding to the total. "
                "If the rerolled die also shows a value greater than 5, it is "
                "rolled again and added to the total, and so on."},
     {"NdS!p",
-     "Penetrating explode (each extra roll reduced by 1) ex. 3d6!p Rolls "
-     "a die again if it shows the maximum value, adding to the total. "
-     "If the rerolled die also shows the maximum value, it is rolled "
+     "Penetrating exploding dice (each extra roll is reduced by 1) ex. 3d6!p "
+     "Rolls a die again if it shows the maximum value (6), adding to the "
+     "total. If the rerolled die also shows the maximum value, it is rolled "
      "again and added to the total minus 1, and so on."},
     {"!pCOND", "Penetrating explode on a condition ex. 3d6!p>5 Rolls a die "
                "again if it shows a value greater than 5, adding to the total. "
                "If the rerolled die also shows a value greater than 5, it is "
                "rolled again and added to the total minus 1, and so on."},
-    {"rCOND", "Reroll while the condition matches ex. 4d6r1, 4d6r<=2"},
+    {"rCOND", "Reroll while the condition matches. The original roll is "
+              "replaced by the new roll. Ex. 4d6r1, any dice rolling 1 are "
+              "rerolled until they don't roll 1, 4d6r<=2 rerolls any dice "
+              "rolling 1 or 2."},
     {"roCOND", "Reroll once only ex. 4d6ro1"},
-    {"miN / maN", "Clamp each die to a minimum / maximum ex. 4d6mi2, 3d8ma6"},
-    {">N <N =N", "Count successes, also >= and <= ex. 8d10>=7"},
-    {"fCOND", "Failures subtract from the success count ex. 8d10>6f1 records a "
-              "success for each die >6 and a failure for each die = 1"},
+    {"miN / maN",
+     "Clamp each die to a minimum and/or maximum value ex. 4d6mi2 returns any "
+     "roll lower than 2 as 2. 3d8ma6 returns any roll higher than 6 as 6.  "
+     "Min/Max can be combined ex. 4d6mi2ma5 returns any roll lower than 2 as 2 "
+     "and any roll higher than 5 as 5."},
+    {">N <N =N",
+     "Defines a value for success and failure. Returns total successes. >= and "
+     "<= are valid comparisons ex. 8d10>=7 records a "
+     "success for each die 8d10>=7 and a failure for each die <7."},
+    {"fCOND",
+     "Defines a failure condition that subtracts from the success count "
+     "ex. 8d10>6f1 records a success for each die >6 and a failure for each "
+     "die = 1. Only single comparison operators are allowed for failure "
+     "conditions. For example, 8d10>6f>=1 is not valid."},
     // {"xN", "Count successes, but only if there are at least N successes ex. "
     //        "8d10>6x3"},
     // {"[N]", "Keep the Nth die rolled ex. 4d6[2] keeps the second die
