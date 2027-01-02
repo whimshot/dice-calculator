@@ -37,19 +37,14 @@ pico_sdk_init()
 
 set(DICE_SOURCE_FILES
     dice_expr.c
-    dice_expr.h
-    detail_table.c
-    detail.c
 )
 
 set(TINYEXPR_SOURCE_FILES
     external/tinyexpr/tinyexpr.c
-    external/tinyexpr/tinyexpr.h
 )
 
 set(TINY_REGEX_C_SOURCE_FILES
     external/tiny-regex-c/re.c
-    external/tiny-regex-c/re.h
 )
 
 set(PICOCALC_UI_SOURCE_FILES
@@ -61,33 +56,22 @@ set(PICOCALC_UI_SOURCE_FILES
 
 set(PICOCALC_TEXT_STARTER_SOURCE_FILES
     external/picocalc-text-starter/drivers/audio.c
-    external/picocalc-text-starter/drivers/audio.h
     external/picocalc-text-starter/drivers/clib.c
     external/picocalc-text-starter/drivers/diskio.c
     external/picocalc-text-starter/drivers/display.c
-    external/picocalc-text-starter/drivers/display.h
     external/picocalc-text-starter/drivers/filesystem.c
-    external/picocalc-text-starter/drivers/filesystem.h
     external/picocalc-text-starter/drivers/font-5x10.c
     external/picocalc-text-starter/drivers/font-8x10.c
-    external/picocalc-text-starter/drivers/font.h
     external/picocalc-text-starter/drivers/keyboard.c
-    external/picocalc-text-starter/drivers/keyboard.h
     external/picocalc-text-starter/drivers/lcd.c
-    external/picocalc-text-starter/drivers/lcd.h
     external/picocalc-text-starter/drivers/onboard_led.c
-    external/picocalc-text-starter/drivers/onboard_led.h
     external/picocalc-text-starter/drivers/picocalc.c
-    external/picocalc-text-starter/drivers/picocalc.h
     external/picocalc-text-starter/drivers/sdcard.c
-    external/picocalc-text-starter/drivers/sdcard.h
     external/picocalc-text-starter/drivers/southbridge.c
-    external/picocalc-text-starter/drivers/southbridge.h
 )
 
 set(PICOCALC_EXTRAS_SOURCE_FILES
     external/picocalc-extras/screenshot/lcdshot.c
-    external/picocalc-extras/screenshot/lcdshot.h
 )
 
 set(MACROPAD_UI_SOURCE_FILES
@@ -148,7 +132,7 @@ add_library(fatfs STATIC
 target_include_directories(fatfs PUBLIC ${FATFS_DIR})
 
 pico_set_program_name(DiceCalc "DiceCalc")
-pico_set_program_version(DiceCalc "2.0.5")
+pico_set_program_version(DiceCalc "2.0.6")
 
 target_compile_definitions(DiceCalc PRIVATE PICO_STACK_SIZE=0x1000)
 

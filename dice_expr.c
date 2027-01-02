@@ -46,9 +46,6 @@
 #include "re.h"       /* tiny-regex-c */
 #include "tinyexpr.h" /* tinyexpr     */
 
-#include "detail.h"
-#include "detail_table.h"
-
 /* ========================================================================== */
 /* Random numbers                                                             */
 /* ========================================================================== */
@@ -501,7 +498,7 @@ static int roll_die(const term_t *t)
 }
 
 /* Validate, roll and reduce one term to a single integer in *out. */
-static dice_status_t eval_term(term_t *t, int *out, detail_table *dt)
+static dice_status_t eval_term(term_t *t, int *out)
 {
     dice_status_t st = validate(t);
     if (st != DICE_OK)
@@ -605,19 +602,8 @@ static dice_status_t eval_term(term_t *t, int *out, detail_table *dt)
     /*
         5. Reduce: either sum the kept dice, or (if a success condition was
         given) count successes and subtract failures.
-
-        Record the counted dice, e.g. "d6[4,5,6]" (see detail.h).
     */
     int total = 0;
-    roll_detail_reset();
-    if (t->fudge)
-    {
-        rmit("df[");
-    }
-    else
-    {
-        rmit("d%d[", t->sides);
-    }
     for (int i = from; i < to; i++)
     {
         if (t->succ.set)
@@ -625,44 +611,17 @@ static dice_status_t eval_term(term_t *t, int *out, detail_table *dt)
             if (cond_match(&t->succ, pool[i]))
             {
                 total++;
-                if (i == to - 1)
-                {
-                    rmit("%d", 1);
-                }
-                else
-                {
-                    rmit("%d,", 1);
-                }
             }
             if (t->fail.set && cond_match(&t->fail, pool[i]))
             {
                 total--;
-                if (i == to - 1)
-                {
-                    rmit("%d", -1);
-                }
-                else
-                {
-                    rmit("%d,", -1);
-                }
             }
         }
         else
         {
             total += pool[i];
-            if (i == to - 1)
-            {
-                rmit("%d", pool[i]);
-            }
-            else
-            {
-                rmit("%d,", pool[i]);
-            }
         }
     }
-    rmit("]");
-    const char *roll_detail = get_roll_detail();
-    const char *addr = detail_table_set(dt, t->raw, (void *)roll_detail);
     *out = total;
     return DICE_OK;
 }
@@ -762,7 +721,7 @@ const char *dice_status_str(dice_status_t s)
 
 /* The library entry point. Contract is documented in dice_expr.h. */
 dice_status_t dice_eval(const char *input, double *result, char *expanded,
-                        size_t expanded_len, detail_table *dt)
+                        size_t expanded_len)
 {
     static char local[256]; /* fallback when the caller passes no buffer   */
     char *buf = expanded ? expanded : local;
@@ -810,7 +769,7 @@ dice_status_t dice_eval(const char *input, double *result, char *expanded,
         }
 
         int roll;
-        dice_status_t st = eval_term(&t, &roll, dt);
+        dice_status_t st = eval_term(&t, &roll);
         if (st != DICE_OK)
         {
             return st;

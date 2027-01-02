@@ -44,8 +44,6 @@
 #include "drivers/southbridge.h"
 
 /* DiceCalc */
-#include "detail.h"
-#include "detail_table.h"
 #include "dice_expr.h"
 
 /*
@@ -346,7 +344,7 @@ void status_bar(char status[64], bool verbose)
     one row per operand, each prefixed by its operator, then the total.
 */
 static void display(char rollstring[128], double result, char expanded[128],
-                    bool verbose, detail_table *dt)
+                    bool verbose)
 {
     Token roll_parts[MAX_TOKENS];     // tokens parsed from the expression
     Token expanded_parts[MAX_TOKENS]; // per-term results (see NOTE below)
@@ -389,14 +387,6 @@ static void display(char rollstring[128], double result, char expanded[128],
         lcd_set_foreground(dusty_red);
         offset = NARROW_SCREEN - strlen(total);
         lcd_putstr(offset, SCROLL_BOTTOM, total);
-        // char *details = detail_table_get(dt, rollstring);
-        // if (details != NULL && verbose)
-        // {
-        //     lcd_scroll_up();
-        //     lcd_set_foreground(mustard);
-        //     offset = NARROW_SCREEN - strlen(details);
-        //     lcd_putstr(offset, SCROLL_BOTTOM, details);
-        // }
     } // end of short form
     else
     {
@@ -421,14 +411,6 @@ static void display(char rollstring[128], double result, char expanded[128],
                              expanded_parts[i].value);
                     offset = NARROW_SCREEN - strlen(expanded_part);
                     lcd_putstr(offset, SCROLL_BOTTOM, expanded_part);
-                    // char *details = detail_table_get(dt, roll_part);
-                    // if (details != NULL)
-                    // {
-                    //     lcd_scroll_up();
-                    //     lcd_set_foreground(mustard);
-                    //     offset = NARROW_SCREEN - strlen(details);
-                    //     lcd_putstr(offset, SCROLL_BOTTOM, details);
-                    // }
                 }
             } // end of first operand
             else
@@ -446,14 +428,6 @@ static void display(char rollstring[128], double result, char expanded[128],
                              expanded_parts[i].value);
                     offset = NARROW_SCREEN - strlen(expanded_part);
                     lcd_putstr(offset, SCROLL_BOTTOM, expanded_part);
-                    // char *details = detail_table_get(dt, roll_part);
-                    // if (details != NULL)
-                    // {
-                    //     lcd_scroll_up();
-                    //     lcd_set_foreground(mustard);
-                    //     offset = NARROW_SCREEN - strlen(details);
-                    //     lcd_putstr(offset, SCROLL_BOTTOM, details);
-                    // }
                 }
             } // end of subsequent operands
         }
@@ -546,9 +520,8 @@ int main()
             double result;
             char expanded[128];
 
-            detail_table *dt = detail_table_create();
             dice_status_t s =
-                dice_eval(rollstring, &result, expanded, sizeof(expanded), dt);
+                dice_eval(rollstring, &result, expanded, sizeof(expanded));
             if (s == DICE_OK)
             {
                 // Skip empty lines, and skip repeats of the most recent entry.
@@ -561,7 +534,7 @@ int main()
 
                 // Draw the result, then clear the input state.
                 // display_roll_result(&r, verbose);
-                display(rollstring, result, expanded, verbose, dt);
+                display(rollstring, result, expanded, verbose);
                 memset(rollstring, 0, sizeof(rollstring));
                 lcd_erase_line(INPUT_ROW, 1, 40);
                 lcd_move_cursor(INPUT_START_COLUMN, INPUT_ROW);
@@ -595,7 +568,6 @@ int main()
             lcd_scroll_up();
             lcd_erase_line(INPUT_ROW, 1, 39);
             lcd_move_cursor(INPUT_START_COLUMN, INPUT_ROW);
-            detail_table_destroy(dt);
         } // end of if(read_line())
     } // end of while(true)
 } // end of main()

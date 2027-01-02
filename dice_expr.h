@@ -17,7 +17,6 @@
 
 #include <stddef.h>
 #include <stdint.h>
-#include "detail_table.h"
 
 /* Result codes returned by dice_eval(). */
 typedef enum {
@@ -46,6 +45,6 @@ const char *dice_status_str(dice_status_t s);
  * default stack is too small for the dice pool).
  */
 dice_status_t dice_eval(const char *input, double *result,
-                        char *expanded, size_t expanded_len, detail_table *dt);
+                        char *expanded, size_t expanded_len);
 
 #endif /* DICE_EXPR_H */
