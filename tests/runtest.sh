@@ -1,6 +1,12 @@
 
 #!/bin/bash
-
+#
+# This script is used to run the dice expression tests.
+#
+#   1. Compile the test program with the necessary source files and libraries.
+#   2. Execute the compiled test program.
+#   3. Clean up by removing the compiled test program.
+#
 gcc -DDICE_HOST_TEST -I.. -I../external/tinyexpr \
     -I../external/tiny-regex-c test.c \
     ../dice_expr.c \
@@ -8,3 +14,4 @@ gcc -DDICE_HOST_TEST -I.. -I../external/tinyexpr \
     ../external/tinyexpr/tinyexpr.c \
     -lm -o dtest
 ./dtest
+rm dtest
