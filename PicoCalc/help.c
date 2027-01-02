@@ -8,8 +8,9 @@
     at a time with the Up and Down keys. Esc leaves it.
 
     Both screens put names in column 0 and word-wrapped explanations in
-    column EXP_COL (help_screen uses column 4). New text appears by scrolling the LCD's scroll area, which
-    frees a row at the top or bottom, and then drawing into that row.
+    column EXP_COL (help_screen uses column 4). New text appears by scrolling
+   the LCD's scroll area, which frees a row at the top or bottom, and then
+   drawing into that row.
 */
 
 #include <ctype.h>   // isspace()
@@ -80,27 +81,21 @@ static const HelpText help[] = {
     To add a function, add a line here. Wrapping and scrolling adapt by
     themselves, but check that MAX_LINES is still big enough.
 */
-// clang-format off
 static const HelpText func[] = {
     {"abs(x)", "Returns the absolute value of x."},
     {"acos(x)", "Returns the arc cosine of x."},
     {"asin(x)", "Returns the arc sine of x."},
     {"atan(x)", "Returns the arc tangent of x."},
-    {"atan2(y, x)", "Returns the two-argument \
-        arc tangent of y/x, using \
-        the signs of both arguments \
-        to determine the correct quadrant."},
-    {"ceil(x)", "Rounds x upward to the \
-        smallest integer value not \
-        less than x."},
+    {"atan2(y, x)",
+     "Returns the two-argument arc tangent of y/x, using the signs of both "
+     "arguments to determine the correct quadrant."},
+    {"ceil(x)",
+     "Rounds x upward to the smallest integer value not less than x."},
     {"cos(x)", "Returns the cosine of x."},
     {"cosh(x)", "Returns the hyperbolic cosine of x."},
-    {"exp(x)", "Returns Euler's number (e) \
-        raised to the power of x \
-        (e^x)."},
-    {"floor(x)", "Rounds x downward to the \
-        largest integer value not \
-        greater than x."},
+    {"exp(x)", "Returns Euler's number (e) raised to the power of x (e^x)."},
+    {"floor(x)",
+     "Rounds x downward to the largest integer value not greater than x."},
     {"ln(x)", "Returns the natural logarithm (base e) of x."},
     {"log(x)", "Returns the base-10 logarithm of x."},
     {"log10(x)", "Returns the base-10 logarithm of x."},
@@ -110,17 +105,13 @@ static const HelpText func[] = {
     {"sqrt(x)", "Returns the square root of x."},
     {"tan(x)", "Returns the tangent of x."},
     {"tanh(x)", "Returns the hyperbolic tangent of x."},
-    {"fac(x)",  "Calculates the factorial of x."},
-    {"ncr(n, r)", "Calculates the number of \
-        combinations (nCr). Order \
-        does not matter (CAT == ACT)"},
-    {"npr(n, r)", "Calculates the number of \
-        permutations (nPr). Order \
-        does matter (CAT != ACT)"},
-    {"e","Euler's number 2.71828"},
-    {"pi","3.14159 the ratio of a circle's circumference to its diameter"}
-};
-// clang-format on
+    {"fac(x)", "Calculates the factorial of x."},
+    {"ncr(n, r)", "Calculates the number of combinations (nCr). Order does not "
+                  "matter (CAT == ACT)"},
+    {"npr(n, r)", "Calculates the number of permutations (nPr). Order does "
+                  "matter (CAT != ACT)"},
+    {"e", "Euler's number 2.71828"},
+    {"pi", "3.14159 the ratio of a circle's circumference to its diameter"}};
 
 #define FUNC_COUNT (sizeof(func) / sizeof(func[0]))
 
@@ -130,17 +121,55 @@ static const HelpText dice_term[] = {
     {"Nc", "Flip a coin N times. Tails = 1, Heads = 2. (N defaults to 1)"},
     {"d%", "Percentile die (d100) ex. d%"},
     {"NdF", "Fudge dice: each die is -1, 0 or +1 ex.4dF"},
-    {"khN / klN", "Keep the highest / lowest N dice ex. 2d20kh1"},
-    {"dhN / dlN", "Drop the highest / lowest N dice ex. 4d6dl1"},
-    {"!", "Explode on the maximum face ex. 3d6!"},
-    {"!COND", "Explode on a condition ex. 3d6!>5"},
-    {"!!", "Compounding explode ex. 3d6!!"},
-    {"!p", "Penetrating explode (each extra roll reduced by 1) ex. 3d6!p"},
+    {"NdSk{h,l}N",
+     "Keep the highest or lowest N dice ex. 2d20kh1 a roll of [20, "
+     "5] keeps the 20."},
+    {"NdSd{h,l}N", "Drop the highest or lowest N dice ex. 4d6dl1 a roll of [6, "
+                   "5, 3, 2] drops the 6."},
+    {"NdS!",
+     "Explode on the maximum face ex. 3d6! Rolls a die again if it shows "
+     "the maximum value, adding to the total. The number of dice rolled is not "
+     "limited, so it is possible to roll a very large number of dice."},
+    {"!COND", "Explode on a condition ex. 3d6!>5 Rolls a die again if it shows "
+              "a value greater than 5, adding to the total."},
+    {"NdS!!",
+     "Compounding explode ex. 3d6!! Rolls a die again if it shows the maximum "
+     "value, adding to the total. If the rerolled die also shows the maximum "
+     "value, it is rolled again and added to the total, and so on. The number "
+     "of times a die is rolled is not limited but the total is compounded into "
+     "a single value so the total number of dice does not exceed the initial "
+     "number rolled."},
+    {"!!COND", "Compounding explode on a condition ex. 3d6!!>5 Rolls a die "
+               "again if it shows a value greater than 5, adding to the total. "
+               "If the rerolled die also shows a value greater than 5, it is "
+               "rolled again and added to the total, and so on."},
+    {"NdS!p",
+     "Penetrating explode (each extra roll reduced by 1) ex. 3d6!p Rolls "
+     "a die again if it shows the maximum value, adding to the total. "
+     "If the rerolled die also shows the maximum value, it is rolled "
+     "again and added to the total minus 1, and so on."},
+    {"!pCOND", "Penetrating explode on a condition ex. 3d6!p>5 Rolls a die "
+               "again if it shows a value greater than 5, adding to the total. "
+               "If the rerolled die also shows a value greater than 5, it is "
+               "rolled again and added to the total minus 1, and so on."},
     {"rCOND", "Reroll while the condition matches ex. 4d6r1, 4d6r<=2"},
     {"roCOND", "Reroll once only ex. 4d6ro1"},
     {"miN / maN", "Clamp each die to a minimum / maximum ex. 4d6mi2, 3d8ma6"},
     {">N <N =N", "Count successes, also >= and <= ex. 8d10>=7"},
-    {"fCOND", "Failures subtract from the success count ex. 8d10>6f1"}};
+    {"fCOND", "Failures subtract from the success count ex. 8d10>6f1 records a "
+              "success for each die >6 and a failure for each die = 1"},
+    // {"xN", "Count successes, but only if there are at least N successes ex. "
+    //        "8d10>6x3"},
+    // {"[N]", "Keep the Nth die rolled ex. 4d6[2] keeps the second die
+    // rolled"},
+    // {"{N}", "Keep the Nth highest die rolled ex. 4d6{2} keeps the second "
+    //         "highest die rolled"},
+    // {"~", "Sort the dice in ascending order ex. 4d6~"},
+    // {"~r", "Sort the dice in descending order ex. 4d6~r"},
+    {"NdS{+,-}M", "Add or subtract a modifier to the total ex. 3d6+2, 2d8-1"},
+    {"NdS{*,/}F", "Multiply or divide the total by a factor ex. 3d6*2, 4d10/3"},
+    {"NdS^F", "Raise the total to a power ex. 3d6^2"},
+    {"NdS!COND+M", "Exploding dice with a modifier ex. 3d6!>5+2"}};
 
 #define TERM_COUNT (sizeof(dice_term) / sizeof(dice_term[0]))
 
@@ -370,7 +399,6 @@ void func_screen(void)
             lcd_screenshot(PICO_PROGRAM_NAME, saved, sizeof(saved));
             break;
         }
-
     }
     lcd_scroll_up();
     lcd_enable_cursor(true);
